@@ -72,7 +72,7 @@ var _aura_wind_dir: Vector2 = Vector2(0.86, -0.51).normalized()
 var _aura_camera_dist: float = 115.0
 var _aura_zoom_part_weight: float = 0.0
 var _lightning_bolts: Array[Dictionary] = []
-var _lightning_mat: StandardMaterial3D
+var _lightning_mat: ShaderMaterial
 var _lightning_cooldown: float = 0.75
 var _lightning_light_boost: float = 0.0
 var _lightning_rng := RandomNumberGenerator.new()
@@ -2407,87 +2407,104 @@ func _spawn_diorama_weather_clouds(parent: Node3D, loader: BlueprintLoader) -> v
 	_diorama_curtain_mmi.visible = false
 	parent.add_child(_diorama_curtain_mmi)
 
-	# 2. Build 5 vivid, thick, multi-branched 3D HDR lightning bolts for spectacular supercell storm strikes
-	_lightning_mat = StandardMaterial3D.new()
-	_lightning_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	_lightning_mat.cull_mode = BaseMaterial3D.CULL_DISABLED
-	_lightning_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	_lightning_mat.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
-	_lightning_mat.albedo_color = Color(0.92, 0.98, 1.0, 1.0)
-	_lightning_mat.emission_enabled = true
-	_lightning_mat.emission = Color(0.76, 0.92, 1.0)
-	_lightning_mat.emission_energy_multiplier = 7.5
+	# 2. Build 5 AAA Fractal Plasma 3D Lightning Bolts (white-hot core + electric cyan-violet ionization halo + live ground flash!)
+	_lightning_mat = ShaderMaterial.new()
+	_lightning_mat.shader = load("res://shaders/civitas3_lightning_bolt.gdshader")
+	_lightning_mat.set_shader_parameter("intensity", 6.8)
 
 	_lightning_bolts.clear()
 	for bi in range(5):
 		var bolt_mi := MeshInstance3D.new()
 		bolt_mi.name = "WegC_CoastalLightning_%d" % bi
-		bolt_mi.mesh = _build_jagged_lightning_mesh(bi * 31 + 7)
+		bolt_mi.mesh = _build_jagged_lightning_mesh(bi * 37 + 11)
 		bolt_mi.material_override = _lightning_mat
 		bolt_mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		bolt_mi.visible = false
 		parent.add_child(bolt_mi)
+
+		# Real transient OmniLight3D at ground strike point so terrain, trees & ocean flash electric blue-white!
+		var strike_light := OmniLight3D.new()
+		strike_light.name = "StrikeLight"
+		strike_light.light_color = Color(0.66, 0.86, 1.00)
+		strike_light.light_energy = 7.5
+		strike_light.omni_range = 34.0
+		strike_light.omni_attenuation = 1.35
+		strike_light.shadow_enabled = false
+		strike_light.position = Vector3(0.0, -0.82, 0.0)
+		bolt_mi.add_child(strike_light)
+
 		_lightning_bolts.append({
 			"node": bolt_mi,
 			"timer": 0.0,
-			"duration": 0.28,
+			"duration": 0.42,
 			"cluster_idx": -1,
 		})
 
 
 func _build_jagged_lightning_mesh(seed_val: int) -> ArrayMesh:
-	# Normalized vertical bolt from y = 0.0 (cloud belly) down to y = -1.0 (sea surface) with 2 side forks
+	# High-detail 14-segment fractal vertical lightning bolt (y=0 cloud belly -> y=-1.0 ground)
+	# with 5 primary jagged forks + 3 delicate micro-branches & full UV plasma halo!
 	var rng := RandomNumberGenerator.new()
 	rng.seed = seed_val
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
 
 	var main_pts: Array[Vector3] = []
-	var segs := 7
+	var segs := 14
 	var cur := Vector3.ZERO
 	main_pts.append(cur)
 	for s in range(1, segs + 1):
 		var t := float(s) / float(segs)
-		var jitter := (1.0 - absf(t - 0.5) * 1.4) * 0.14
+		var env := sin(t * PI)
+		var jitter := (0.04 + env * 0.13)
 		cur = Vector3(
-			rng.randf_range(-jitter, jitter),
+			cur.x * 0.62 + rng.randf_range(-jitter, jitter),
 			-t,
-			rng.randf_range(-jitter, jitter)
+			cur.z * 0.62 + rng.randf_range(-jitter, jitter)
 		)
 		main_pts.append(cur)
 
-	_append_bolt_ribbon(st, main_pts, 0.052)
+	# Wide halo ribbon (shader renders razor-sharp white-hot core inside wide electric cyan-violet plasma aura!)
+	_append_bolt_ribbon(st, main_pts, 0.165)
 
-	# Four crisp jagged side branches for dramatic diorama supercell lightning forks
-	for b_idx in [1, 2, 4, 5]:
+	# Five jagged fractal primary forks + micro sub-twigs
+	for b_idx in [2, 4, 6, 8, 10]:
 		if b_idx < main_pts.size():
 			var start_p: Vector3 = main_pts[b_idx]
-			var side_dir := Vector3(rng.randf_range(-0.28, 0.28), -0.15, rng.randf_range(-0.28, 0.28))
-			var mid_p := start_p + side_dir
-			var end_p := mid_p + Vector3(side_dir.x * 1.05, -0.19, side_dir.z * 1.05)
-			_append_bolt_ribbon(st, [start_p, mid_p, end_p], 0.026)
+			var side_dir := Vector3(rng.randf_range(-0.24, 0.24), -0.11, rng.randf_range(-0.24, 0.24))
+			var p1 := start_p + side_dir * 0.55 + Vector3(rng.randf_range(-0.04, 0.04), -0.02, rng.randf_range(-0.04, 0.04))
+			var p2 := start_p + side_dir * 1.15
+			var p3 := p2 + Vector3(side_dir.x * 0.85 + rng.randf_range(-0.05, 0.05), -0.14, side_dir.z * 0.85 + rng.randf_range(-0.05, 0.05))
+			_append_bolt_ribbon(st, [start_p, p1, p2, p3], 0.088)
+			# Delicate micro-twig off mid-branch
+			if b_idx in [4, 6, 8]:
+				var twig_end := p2 + Vector3(-side_dir.z * 0.55, -0.10, side_dir.x * 0.55)
+				_append_bolt_ribbon(st, [p1, p2, twig_end], 0.046)
 
 	return st.commit()
 
 
 func _append_bolt_ribbon(st: SurfaceTool, pts: Array[Vector3], half_w: float) -> void:
-	for i in range(pts.size() - 1):
+	var n := pts.size()
+	for i in range(n - 1):
 		var a := pts[i]
 		var b := pts[i + 1]
-		var w0 := half_w * (1.0 - float(i) / float(pts.size()) * 0.45)
-		var w1 := half_w * (1.0 - float(i + 1) / float(pts.size()) * 0.45)
-		# Crossed ribbons (X-axis and Z-axis) so the bolt is crisp from every camera angle
+		var v0_y := float(i) / float(maxi(n - 1, 1))
+		var v1_y := float(i + 1) / float(maxi(n - 1, 1))
+		var w0 := half_w * (1.0 - v0_y * 0.50)
+		var w1 := half_w * (1.0 - v1_y * 0.50)
+		# Crossed ribbons (X-axis and Z-axis) with UV.x = 0..1 across width for plasma core+halo shader!
 		for axis: Vector3 in [Vector3(1, 0, 0), Vector3(0, 0, 1)]:
-			var v0: Vector3 = a - axis * w0
-			var v1: Vector3 = a + axis * w0
-			var v2: Vector3 = b + axis * w1
-			var v3: Vector3 = b - axis * w1
-			st.add_vertex(v0)
-			st.add_vertex(v1)
-			st.add_vertex(v2)
-			st.add_vertex(v0)
-			st.add_vertex(v2)
-			st.add_vertex(v3)
+			var p0: Vector3 = a - axis * w0
+			var p1: Vector3 = a + axis * w0
+			var p2: Vector3 = b + axis * w1
+			var p3: Vector3 = b - axis * w1
+			st.set_uv(Vector2(0.0, v0_y)); st.add_vertex(p0)
+			st.set_uv(Vector2(1.0, v0_y)); st.add_vertex(p1)
+			st.set_uv(Vector2(1.0, v1_y)); st.add_vertex(p2)
+			st.set_uv(Vector2(0.0, v0_y)); st.add_vertex(p0)
+			st.set_uv(Vector2(1.0, v1_y)); st.add_vertex(p2)
+			st.set_uv(Vector2(0.0, v1_y)); st.add_vertex(p3)
 
 
 func _step_coastal_lightning(delta: float, is_storm_mode: bool, storm_candidates: Array[int]) -> void:

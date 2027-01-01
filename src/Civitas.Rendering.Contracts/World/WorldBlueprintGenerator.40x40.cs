@@ -277,75 +277,114 @@ public static partial class WorldBlueprintGenerator
             return (BiomeKind.EdelweissMeadow, ElevationTier.L2Highland, ResourceKind.None, 0.54f);
         }
 
-        // 2. Grand Temperate Heartland (0.26 <= lat <= 0.68):
-        // Wide, breathing, contiguous green meadows & horse pastures + large cohesive woodlands!
-        if (lat <= 0.68f)
+        // 2. Grand Temperate Heartland (0.26 <= lat <= 0.64):
+        // Organized, colorful & breathing climate regions: Pastures, Golden Wheat, Sunflowers, Lavender, Vineyards & Cohesive Woodlands!
+        float nx = q / 63.0f;
+        if (lat <= 0.64f)
         {
-            // Great Open Western & Central Horse Pastures / Green Plains (q <= 27 on 64x48!)
-            if (q <= 27 && macroForest < 0.66f)
+            // Western & Central Fertile Plains, Pastures & Colorful Flower/Wheat Valleys
+            if (nx <= 0.42f && macroForest < 0.56f)
             {
-                if (hasRiver && macroPasture > 0.52f)
+                if (hasRiver || macroPasture > 0.66f)
                 {
                     return (BiomeKind.GoldenWheat, ElevationTier.L1Lowland, allowSparseRes ? ResourceKind.WildWheat : ResourceKind.None, 0.20f);
                 }
 
-                if (macroPasture > 0.72f)
+                if (macroPasture > 0.56f)
                 {
                     return (BiomeKind.SunflowerMeadow, ElevationTier.L1Lowland, ResourceKind.None, 0.22f);
                 }
 
-                if (macroPasture < 0.26f)
+                if (macroPasture < 0.24f)
                 {
-                    return (BiomeKind.GoldenWheat, ElevationTier.L1Lowland, ResourceKind.None, 0.20f);
+                    return (BiomeKind.LavenderMeadow, ElevationTier.L1Lowland, allowSparseRes ? ResourceKind.Honey : ResourceKind.None, 0.22f);
                 }
 
-                // Wide sweeping green grazing meadows (perfect open horse & deer pastures!)
+                if (macroElev > 0.68f)
+                {
+                    return (BiomeKind.WineHills, ElevationTier.L2Highland, allowSparseRes ? ResourceKind.Wine : ResourceKind.None, 0.50f);
+                }
+
                 return (BiomeKind.WildflowerMeadow, ElevationTier.L1Lowland, ResourceKind.None, 0.20f);
             }
 
-            // Cohesive Eastern Woodlands (q >= 18) with calm clearings & gentle hills
-            if (macroForest > 0.42f)
+            // Cohesive Colorful Woodlands (Mixed Conifer, Golden Birch, Cherry Blossom, Autumn Maple & Emerald Oak!)
+            if (macroForest >= 0.40f)
             {
-                if (r < 16)
+                if (lat < 0.36f)
                 {
-                    return (BiomeKind.MixedForest, ElevationTier.L1Lowland, ResourceKind.None, 0.36f);
+                    return macroPasture > 0.52f
+                        ? (BiomeKind.PineTaiga, ElevationTier.L1Lowland, ResourceKind.None, 0.42f)
+                        : (BiomeKind.MixedForest, ElevationTier.L1Lowland, ResourceKind.None, 0.36f);
                 }
 
-                if (macroPasture > 0.62f)
+                if (macroPasture > 0.68f)
                 {
                     return (BiomeKind.BirchForest, ElevationTier.L1Lowland, ResourceKind.None, 0.34f);
+                }
+
+                if (macroPasture < 0.26f)
+                {
+                    return (BiomeKind.CrimsonMapleGrove, ElevationTier.L1Lowland, ResourceKind.None, 0.36f);
+                }
+
+                if (macroElev > 0.66f)
+                {
+                    return (BiomeKind.CherryBlossomGrove, ElevationTier.L1Lowland, allowSparseRes ? ResourceKind.Silk : ResourceKind.None, 0.38f);
                 }
 
                 return (BiomeKind.OakForest, ElevationTier.L1Lowland, allowSparseRes ? ResourceKind.Truffles : ResourceKind.None, 0.36f);
             }
 
-            if (macroElev > 0.68f)
+            if (macroElev > 0.64f)
             {
-                return (BiomeKind.TerracedHills, ElevationTier.L2Highland, allowSparseRes ? ResourceKind.Tea : ResourceKind.None, 0.62f);
+                return (BiomeKind.TerracedHills, ElevationTier.L2Highland, allowSparseRes ? ResourceKind.Tea : ResourceKind.None, 0.58f);
             }
 
-            return (BiomeKind.WildflowerMeadow, ElevationTier.L1Lowland, ResourceKind.None, 0.22f);
+            return macroPasture > 0.52f
+                ? (BiomeKind.GoldenWheat, ElevationTier.L1Lowland, ResourceKind.None, 0.20f)
+                : (BiomeKind.WildflowerMeadow, ElevationTier.L1Lowland, ResourceKind.None, 0.22f);
         }
 
-        // 3. Southern Warm & Tropical Zone (lat > 0.68): Lush Tropical Rainforest, Mangrove Deltas & Savanna!
-        if (q >= 19 && macroForest < 0.40f)
+        // 3. Southern Warm, Desert & Tropical Zone (lat > 0.64):
+        //    - South-East (nx >= 0.46): Sunlit Golden Desert, Palm Oases & Red Sandstone Canyons!
+        //    - South-West & South-Center (nx < 0.46): Lush Tropical Rainforest, Bamboo, Mangrove Delta & Acacia Savanna!
+        if (nx >= 0.46f && macroForest < 0.52f)
         {
-            return macroPasture > 0.50f
-                ? (BiomeKind.DesertDunes, ElevationTier.L1Lowland, allowSparseRes ? ResourceKind.Oil : ResourceKind.None, 0.24f)
-                : (BiomeKind.RedCanyon, ElevationTier.L2Highland, allowSparseRes ? ResourceKind.Copper : ResourceKind.None, 0.78f);
+            if (macroElev > 0.62f)
+            {
+                return (BiomeKind.RedCanyon, ElevationTier.L2Highland, allowSparseRes ? ResourceKind.Copper : ResourceKind.None, 0.78f);
+            }
+
+            if (macroPasture > 0.74f)
+            {
+                return (BiomeKind.DesertOasis, ElevationTier.L1Lowland, allowSparseRes ? ResourceKind.Spices : ResourceKind.None, 0.22f);
+            }
+
+            return (BiomeKind.DesertDunes, ElevationTier.L1Lowland, allowSparseRes ? ResourceKind.Oil : ResourceKind.None, 0.24f);
         }
 
-        if (landScore < 0.28f && (hasRiver || macroPasture > 0.52f))
+        if (landScore < 0.26f && (hasRiver || macroPasture > 0.55f))
         {
-            return (BiomeKind.MangroveDelta, ElevationTier.L1Lowland, allowSparseRes ? ResourceKind.Spices : ResourceKind.None, 0.12f);
+            return (BiomeKind.MangroveDelta, ElevationTier.L1Lowland, allowSparseRes ? ResourceKind.Spices : ResourceKind.None, 0.14f);
         }
 
-        if (macroForest > 0.44f || lat > 0.78f)
+        if (macroForest > 0.42f || lat > 0.76f)
         {
+            if (macroPasture > 0.68f)
+            {
+                return (BiomeKind.OrchidRainforest, ElevationTier.L1Lowland, allowSparseRes ? ResourceKind.Cocoa : ResourceKind.None, 0.30f);
+            }
+
+            if (macroElev > 0.64f)
+            {
+                return (BiomeKind.BambooGrove, ElevationTier.L1Lowland, allowSparseRes ? ResourceKind.Jade : ResourceKind.None, 0.32f);
+            }
+
             return (BiomeKind.TropicalJungle, ElevationTier.L1Lowland, allowSparseRes ? (roll < 50 ? ResourceKind.Cocoa : ResourceKind.Coffee) : ResourceKind.None, 0.30f);
         }
 
-        if (macroPasture < 0.52f)
+        if (macroPasture < 0.54f)
         {
             return (BiomeKind.AcaciaSavanna, ElevationTier.L1Lowland, allowSparseRes ? ResourceKind.Ivory : ResourceKind.None, 0.24f);
         }

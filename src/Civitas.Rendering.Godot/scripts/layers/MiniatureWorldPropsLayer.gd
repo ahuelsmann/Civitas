@@ -2232,44 +2232,26 @@ func _populate_coral_lagoon(rng: RandomNumberGenerator, loader: BlueprintLoader,
 			continue
 		_queue_prop("palm", "biome-palm-tropical", _make_xform(Vector3(px, py - 0.03, pz), rng.randf_range(0.0, TAU), Vector3.ONE * (rng.randf_range(0.76, 1.12) * s_palm)))
 
-	for _r in range(4):
+	for _r in range(2):
 		var ang := rng.randf_range(0.0, TAU)
-		var rad := rng.randf_range(1.2, 2.3)
+		var rad := rng.randf_range(1.2, 2.2)
 		var px := cx + cos(ang) * rad
 		var pz := cz + sin(ang) * rad
 		var py := loader.terrain_height(px, pz)
-		if py < -0.25 or py > 0.45:
+		if py < 0.04 or py > 0.45:
 			continue
-		_queue_prop("coast_rock", "biome-coast-rocks-01", _make_xform(Vector3(px, py - 0.05, pz), rng.randf_range(0.0, TAU), Vector3.ONE * (rng.randf_range(0.26, 0.44) * s_c1)))
+		_queue_prop("coast_rock", "biome-coast-rocks-01", _make_xform(Vector3(px, py - 0.04, pz), rng.randf_range(0.0, TAU), Vector3.ONE * (rng.randf_range(0.16, 0.26) * s_c1)))
 
 
 func _populate_coastal_cove(rng: RandomNumberGenerator, loader: BlueprintLoader, cx: float, cz: float) -> void:
 	var s_palm := _glb_norm_scale(loader, "biome-palm-tropical", 1.0)
 	var s_b := _glb_norm_scale(loader, "biome-boulder-namaqualand", 1.0)
-	var s_cliff := _glb_norm_scale(loader, "geology-coastal-cliff", 1.0)
 
-	# Craggy sculpted coastal sea-cliffs along northern/eastern rocky headlands!
-	if cz < -8.0 or cx > 18.0:
-		for _c in range(2):
-			var ang := rng.randf_range(0.0, TAU)
-			var rad := rng.randf_range(1.1, 2.2)
-			var px := cx + cos(ang) * rad
-			var pz := cz + sin(ang) * rad
-			if loader.distance_to_river(px, pz) < 1.1:
-				continue
-			var py := loader.terrain_height(px, pz)
-			if py < -0.25 or py > 1.25:
-				continue
-			var sc_c := rng.randf_range(0.85, 1.45) * s_cliff
-			_queue_prop(
-				"coastal_cliff",
-				"geology-coastal-cliff",
-				_make_xform(Vector3(px, py - 0.22, pz), rng.randf_range(0.0, TAU), Vector3(sc_c * 1.15, sc_c, sc_c)),
-				{"*": _mat_cache["geology_coast"]}
-			)
+	# Clean, smooth golden sandy beaches! (Jagged giant cliff slabs removed so coastlines stay crisp & natural;
+	# actual sea cliffs live exclusively on FjordCliff / ChalkCliffs / BasaltCliffs biomes!)
 
-	# Only place tropical palms on southern warm coves (cz > 0) so northern icy coves stay arctic!
-	if cz > -2.0:
+	# Place graceful coastal palms on warm southern coves (cz > 4.0)
+	if cz > 4.0:
 		for _p in range(5):
 			var ang := rng.randf_range(-PI * 0.85, -PI * 0.15)
 			var rad := rng.randf_range(1.45, 2.35)

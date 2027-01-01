@@ -11854,12 +11854,12 @@
         "q": 9,
         "r": 13
       },
-      "biome": "wildflowerMeadow",
-      "elevation": "l1Lowland",
+      "biome": "wineHills",
+      "elevation": "l2Highland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0.2,
+      "heightOffset": 0.5,
       "rotationDegrees": 300,
       "archetypeId": null
     },
@@ -11868,12 +11868,12 @@
         "q": 10,
         "r": 13
       },
-      "biome": "wildflowerMeadow",
-      "elevation": "l1Lowland",
+      "biome": "wineHills",
+      "elevation": "l2Highland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0.2,
+      "heightOffset": 0.5,
       "rotationDegrees": 60,
       "archetypeId": null
     },
@@ -11882,28 +11882,28 @@
         "q": 11,
         "r": 13
       },
-      "biome": "wildflowerMeadow",
-      "elevation": "l1Lowland",
+      "biome": "wineHills",
+      "elevation": "l2Highland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0.2,
+      "heightOffset": 0.5,
       "rotationDegrees": 60,
-      "archetypeId": "roter_klatschmohn_hang"
+      "archetypeId": "zypressen_huegelkamm"
     },
     {
       "coord": {
         "q": 12,
         "r": 13
       },
-      "biome": "wildflowerMeadow",
-      "elevation": "l1Lowland",
+      "biome": "wineHills",
+      "elevation": "l2Highland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0.2,
+      "heightOffset": 0.5,
       "rotationDegrees": 120,
-      "archetypeId": "kamillen_sommerwiese"
+      "archetypeId": "zypressen_huegelkamm"
     },
     {
       "coord": {
@@ -12106,14 +12106,14 @@
         "q": 27,
         "r": 13
       },
-      "biome": "wildflowerMeadow",
+      "biome": "mixedForest",
       "elevation": "l1Lowland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0.2,
+      "heightOffset": 0.36,
       "rotationDegrees": 120,
-      "archetypeId": "roter_klatschmohn_hang"
+      "archetypeId": "eiben_dunkelwald"
     },
     {
       "coord": {
@@ -12218,14 +12218,14 @@
         "q": 35,
         "r": 13
       },
-      "biome": "mixedForest",
+      "biome": "pineTaiga",
       "elevation": "l1Lowland",
       "resource": "none",
       "hasRiver": true,
       "humanStructureCount": 0,
-      "heightOffset": 0.36,
+      "heightOffset": 0.42,
       "rotationDegrees": 0,
-      "archetypeId": "eiben_dunkelwald"
+      "archetypeId": "goldener_laerchen_hang"
     },
     {
       "coord": {
@@ -12750,26 +12750,26 @@
         "q": 9,
         "r": 14
       },
-      "biome": "wildflowerMeadow",
-      "elevation": "l1Lowland",
+      "biome": "wineHills",
+      "elevation": "l2Highland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0.2,
+      "heightOffset": 0.5,
       "rotationDegrees": 0,
-      "archetypeId": "kamillen_sommerwiese"
+      "archetypeId": "zypressen_huegelkamm"
     },
     {
       "coord": {
         "q": 10,
         "r": 14
       },
-      "biome": "wildflowerMeadow",
-      "elevation": "l1Lowland",
+      "biome": "wineHills",
+      "elevation": "l2Highland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0.2,
+      "heightOffset": 0.5,
       "rotationDegrees": 300,
       "archetypeId": null
     },
@@ -12778,12 +12778,12 @@
         "q": 11,
         "r": 14
       },
-      "biome": "wildflowerMeadow",
-      "elevation": "l1Lowland",
+      "biome": "wineHills",
+      "elevation": "l2Highland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0.2,
+      "heightOffset": 0.5,
       "rotationDegrees": 240,
       "archetypeId": null
     },
@@ -12792,12 +12792,12 @@
         "q": 12,
         "r": 14
       },
-      "biome": "wildflowerMeadow",
-      "elevation": "l1Lowland",
+      "biome": "wineHills",
+      "elevation": "l2Highland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0.2,
+      "heightOffset": 0.5,
       "rotationDegrees": 240,
       "archetypeId": null
     },
@@ -12890,12 +12890,12 @@
         "q": 19,
         "r": 14
       },
-      "biome": "wildflowerMeadow",
-      "elevation": "l1Lowland",
+      "biome": "wineHills",
+      "elevation": "l2Highland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0.2,
+      "heightOffset": 0.5,
       "rotationDegrees": 300,
       "archetypeId": null
     },
@@ -13002,14 +13002,14 @@
         "q": 27,
         "r": 14
       },
-      "biome": "wildflowerMeadow",
+      "biome": "mixedForest",
       "elevation": "l1Lowland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0.2,
+      "heightOffset": 0.36,
       "rotationDegrees": 0,
-      "archetypeId": "kamillen_sommerwiese"
+      "archetypeId": "eiben_dunkelwald"
     },
     {
       "coord": {
@@ -13646,12 +13646,12 @@
         "q": 9,
         "r": 15
       },
-      "biome": "wildflowerMeadow",
-      "elevation": "l1Lowland",
+      "biome": "wineHills",
+      "elevation": "l2Highland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0.2,
+      "heightOffset": 0.5,
       "rotationDegrees": 0,
       "archetypeId": null
     },
@@ -13660,12 +13660,12 @@
         "q": 10,
         "r": 15
       },
-      "biome": "wildflowerMeadow",
-      "elevation": "l1Lowland",
+      "biome": "wineHills",
+      "elevation": "l2Highland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0.2,
+      "heightOffset": 0.5,
       "rotationDegrees": 0,
       "archetypeId": null
     },
@@ -13674,26 +13674,26 @@
         "q": 11,
         "r": 15
       },
-      "biome": "wildflowerMeadow",
-      "elevation": "l1Lowland",
+      "biome": "wineHills",
+      "elevation": "l2Highland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0.2,
+      "heightOffset": 0.5,
       "rotationDegrees": 0,
-      "archetypeId": "roter_klatschmohn_hang"
+      "archetypeId": "zypressen_huegelkamm"
     },
     {
       "coord": {
         "q": 12,
         "r": 15
       },
-      "biome": "wildflowerMeadow",
-      "elevation": "l1Lowland",
+      "biome": "wineHills",
+      "elevation": "l2Highland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0.2,
+      "heightOffset": 0.5,
       "rotationDegrees": 240,
       "archetypeId": null
     },
@@ -13772,12 +13772,12 @@
         "q": 18,
         "r": 15
       },
-      "biome": "wildflowerMeadow",
-      "elevation": "l1Lowland",
+      "biome": "wineHills",
+      "elevation": "l2Highland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0.2,
+      "heightOffset": 0.5,
       "rotationDegrees": 0,
       "archetypeId": null
     },
@@ -13800,12 +13800,12 @@
         "q": 20,
         "r": 15
       },
-      "biome": "wildflowerMeadow",
-      "elevation": "l1Lowland",
+      "biome": "wineHills",
+      "elevation": "l2Highland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0.2,
+      "heightOffset": 0.5,
       "rotationDegrees": 0,
       "archetypeId": null
     },
@@ -13814,14 +13814,14 @@
         "q": 21,
         "r": 15
       },
-      "biome": "wildflowerMeadow",
-      "elevation": "l1Lowland",
+      "biome": "wineHills",
+      "elevation": "l2Highland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0.2,
+      "heightOffset": 0.5,
       "rotationDegrees": 60,
-      "archetypeId": "roter_klatschmohn_hang"
+      "archetypeId": "zypressen_huegelkamm"
     },
     {
       "coord": {
@@ -13898,12 +13898,12 @@
         "q": 27,
         "r": 15
       },
-      "biome": "wildflowerMeadow",
+      "biome": "mixedForest",
       "elevation": "l1Lowland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0.2,
+      "heightOffset": 0.36,
       "rotationDegrees": 240,
       "archetypeId": null
     },
@@ -13912,12 +13912,12 @@
         "q": 28,
         "r": 15
       },
-      "biome": "wildflowerMeadow",
+      "biome": "mixedForest",
       "elevation": "l1Lowland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0.22,
+      "heightOffset": 0.36,
       "rotationDegrees": 0,
       "archetypeId": null
     },
@@ -14542,12 +14542,12 @@
         "q": 9,
         "r": 16
       },
-      "biome": "wildflowerMeadow",
-      "elevation": "l1Lowland",
+      "biome": "wineHills",
+      "elevation": "l2Highland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0.2,
+      "heightOffset": 0.5,
       "rotationDegrees": 0,
       "archetypeId": null
     },
@@ -14556,12 +14556,12 @@
         "q": 10,
         "r": 16
       },
-      "biome": "wildflowerMeadow",
+      "biome": "sunflowerMeadow",
       "elevation": "l1Lowland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0.2,
+      "heightOffset": 0.22,
       "rotationDegrees": 300,
       "archetypeId": null
     },
@@ -14570,12 +14570,12 @@
         "q": 11,
         "r": 16
       },
-      "biome": "wildflowerMeadow",
+      "biome": "sunflowerMeadow",
       "elevation": "l1Lowland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0.2,
+      "heightOffset": 0.22,
       "rotationDegrees": 120,
       "archetypeId": null
     },
@@ -14584,12 +14584,12 @@
         "q": 12,
         "r": 16
       },
-      "biome": "wildflowerMeadow",
+      "biome": "sunflowerMeadow",
       "elevation": "l1Lowland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0.2,
+      "heightOffset": 0.22,
       "rotationDegrees": 0,
       "archetypeId": null
     },
@@ -14598,12 +14598,12 @@
         "q": 13,
         "r": 16
       },
-      "biome": "wildflowerMeadow",
+      "biome": "sunflowerMeadow",
       "elevation": "l1Lowland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0.2,
+      "heightOffset": 0.22,
       "rotationDegrees": 60,
       "archetypeId": null
     },
@@ -14612,12 +14612,12 @@
         "q": 14,
         "r": 16
       },
-      "biome": "wildflowerMeadow",
+      "biome": "sunflowerMeadow",
       "elevation": "l1Lowland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0.2,
+      "heightOffset": 0.22,
       "rotationDegrees": 0,
       "archetypeId": null
     },
@@ -14626,12 +14626,12 @@
         "q": 15,
         "r": 16
       },
-      "biome": "wildflowerMeadow",
+      "biome": "sunflowerMeadow",
       "elevation": "l1Lowland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0.2,
+      "heightOffset": 0.22,
       "rotationDegrees": 0,
       "archetypeId": null
     },
@@ -14640,14 +14640,14 @@
         "q": 16,
         "r": 16
       },
-      "biome": "wildflowerMeadow",
+      "biome": "sunflowerMeadow",
       "elevation": "l1Lowland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0.2,
+      "heightOffset": 0.22,
       "rotationDegrees": 60,
-      "archetypeId": "kamillen_sommerwiese"
+      "archetypeId": "honig_wildbienen_wiese"
     },
     {
       "coord": {
@@ -14668,26 +14668,26 @@
         "q": 18,
         "r": 16
       },
-      "biome": "wildflowerMeadow",
-      "elevation": "l1Lowland",
+      "biome": "wineHills",
+      "elevation": "l2Highland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0.2,
+      "heightOffset": 0.5,
       "rotationDegrees": 60,
-      "archetypeId": "kamillen_sommerwiese"
+      "archetypeId": "zypressen_huegelkamm"
     },
     {
       "coord": {
         "q": 19,
         "r": 16
       },
-      "biome": "wildflowerMeadow",
-      "elevation": "l1Lowland",
+      "biome": "wineHills",
+      "elevation": "l2Highland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0.2,
+      "heightOffset": 0.5,
       "rotationDegrees": 300,
       "archetypeId": null
     },
@@ -14696,26 +14696,26 @@
         "q": 20,
         "r": 16
       },
-      "biome": "wildflowerMeadow",
-      "elevation": "l1Lowland",
+      "biome": "wineHills",
+      "elevation": "l2Highland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0.2,
+      "heightOffset": 0.5,
       "rotationDegrees": 60,
-      "archetypeId": "roter_klatschmohn_hang"
+      "archetypeId": "zypressen_huegelkamm"
     },
     {
       "coord": {
         "q": 21,
         "r": 16
       },
-      "biome": "wildflowerMeadow",
-      "elevation": "l1Lowland",
-      "resource": "none",
+      "biome": "wineHills",
+      "elevation": "l2Highland",
+      "resource": "wine",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0.2,
+      "heightOffset": 0.5,
       "rotationDegrees": 300,
       "archetypeId": null
     },
@@ -14799,7 +14799,7 @@
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0.2,
+      "heightOffset": 0.22,
       "rotationDegrees": 240,
       "archetypeId": "kamillen_sommerwiese"
     },
@@ -14808,14 +14808,14 @@
         "q": 28,
         "r": 16
       },
-      "biome": "wildflowerMeadow",
-      "elevation": "l1Lowland",
+      "biome": "terracedHills",
+      "elevation": "l2Highland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0.22,
+      "heightOffset": 0.58,
       "rotationDegrees": 0,
-      "archetypeId": "kamillen_sommerwiese"
+      "archetypeId": "kaffee_nebel_terrasse"
     },
     {
       "coord": {
@@ -14827,7 +14827,7 @@
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0.62,
+      "heightOffset": 0.58,
       "rotationDegrees": 240,
       "archetypeId": "kaffee_nebel_terrasse"
     },
@@ -14841,7 +14841,7 @@
       "resource": "tea",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0.62,
+      "heightOffset": 0.58,
       "rotationDegrees": 240,
       "archetypeId": null
     },
@@ -14850,7 +14850,7 @@
         "q": 31,
         "r": 16
       },
-      "biome": "oakForest",
+      "biome": "mixedForest",
       "elevation": "l1Lowland",
       "resource": "none",
       "hasRiver": false,
@@ -14864,7 +14864,7 @@
         "q": 32,
         "r": 16
       },
-      "biome": "oakForest",
+      "biome": "mixedForest",
       "elevation": "l1Lowland",
       "resource": "none",
       "hasRiver": false,
@@ -14878,7 +14878,7 @@
         "q": 33,
         "r": 16
       },
-      "biome": "oakForest",
+      "biome": "mixedForest",
       "elevation": "l1Lowland",
       "resource": "none",
       "hasRiver": false,
@@ -14892,7 +14892,7 @@
         "q": 34,
         "r": 16
       },
-      "biome": "oakForest",
+      "biome": "mixedForest",
       "elevation": "l1Lowland",
       "resource": "none",
       "hasRiver": false,
@@ -14906,7 +14906,7 @@
         "q": 35,
         "r": 16
       },
-      "biome": "oakForest",
+      "biome": "mixedForest",
       "elevation": "l1Lowland",
       "resource": "none",
       "hasRiver": true,
@@ -15452,12 +15452,12 @@
         "q": 10,
         "r": 17
       },
-      "biome": "wildflowerMeadow",
+      "biome": "sunflowerMeadow",
       "elevation": "l1Lowland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0.2,
+      "heightOffset": 0.22,
       "rotationDegrees": 300,
       "archetypeId": null
     },
@@ -15466,40 +15466,40 @@
         "q": 11,
         "r": 17
       },
-      "biome": "wildflowerMeadow",
+      "biome": "sunflowerMeadow",
       "elevation": "l1Lowland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0.2,
+      "heightOffset": 0.22,
       "rotationDegrees": 0,
-      "archetypeId": "kamillen_sommerwiese"
+      "archetypeId": "honig_wildbienen_wiese"
     },
     {
       "coord": {
         "q": 12,
         "r": 17
       },
-      "biome": "wildflowerMeadow",
+      "biome": "sunflowerMeadow",
       "elevation": "l1Lowland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0.2,
+      "heightOffset": 0.22,
       "rotationDegrees": 0,
-      "archetypeId": "roter_klatschmohn_hang"
+      "archetypeId": "honig_wildbienen_wiese"
     },
     {
       "coord": {
         "q": 13,
         "r": 17
       },
-      "biome": "wildflowerMeadow",
+      "biome": "sunflowerMeadow",
       "elevation": "l1Lowland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0.2,
+      "heightOffset": 0.22,
       "rotationDegrees": 0,
       "archetypeId": null
     },
@@ -15508,42 +15508,42 @@
         "q": 14,
         "r": 17
       },
-      "biome": "wildflowerMeadow",
+      "biome": "sunflowerMeadow",
       "elevation": "l1Lowland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0.2,
+      "heightOffset": 0.22,
       "rotationDegrees": 180,
-      "archetypeId": "roter_klatschmohn_hang"
+      "archetypeId": "honig_wildbienen_wiese"
     },
     {
       "coord": {
         "q": 15,
         "r": 17
       },
-      "biome": "wildflowerMeadow",
+      "biome": "sunflowerMeadow",
       "elevation": "l1Lowland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0.2,
+      "heightOffset": 0.22,
       "rotationDegrees": 240,
-      "archetypeId": "kamillen_sommerwiese"
+      "archetypeId": "honig_wildbienen_wiese"
     },
     {
       "coord": {
         "q": 16,
         "r": 17
       },
-      "biome": "wildflowerMeadow",
+      "biome": "sunflowerMeadow",
       "elevation": "l1Lowland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0.2,
+      "heightOffset": 0.22,
       "rotationDegrees": 240,
-      "archetypeId": "kamillen_sommerwiese"
+      "archetypeId": "honig_wildbienen_wiese"
     },
     {
       "coord": {
@@ -15564,56 +15564,56 @@
         "q": 18,
         "r": 17
       },
-      "biome": "wildflowerMeadow",
-      "elevation": "l1Lowland",
+      "biome": "wineHills",
+      "elevation": "l2Highland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0.2,
+      "heightOffset": 0.5,
       "rotationDegrees": 60,
-      "archetypeId": "roter_klatschmohn_hang"
+      "archetypeId": "zypressen_huegelkamm"
     },
     {
       "coord": {
         "q": 19,
         "r": 17
       },
-      "biome": "wildflowerMeadow",
-      "elevation": "l1Lowland",
+      "biome": "wineHills",
+      "elevation": "l2Highland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0.2,
+      "heightOffset": 0.5,
       "rotationDegrees": 240,
-      "archetypeId": "roter_klatschmohn_hang"
+      "archetypeId": "zypressen_huegelkamm"
     },
     {
       "coord": {
         "q": 20,
         "r": 17
       },
-      "biome": "wildflowerMeadow",
-      "elevation": "l1Lowland",
+      "biome": "wineHills",
+      "elevation": "l2Highland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0.2,
+      "heightOffset": 0.5,
       "rotationDegrees": 60,
-      "archetypeId": "kamillen_sommerwiese"
+      "archetypeId": "zypressen_huegelkamm"
     },
     {
       "coord": {
         "q": 21,
         "r": 17
       },
-      "biome": "wildflowerMeadow",
-      "elevation": "l1Lowland",
+      "biome": "wineHills",
+      "elevation": "l2Highland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0.2,
+      "heightOffset": 0.5,
       "rotationDegrees": 240,
-      "archetypeId": "kamillen_sommerwiese"
+      "archetypeId": "zypressen_huegelkamm"
     },
     {
       "coord": {
@@ -15695,7 +15695,7 @@
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0.2,
+      "heightOffset": 0.22,
       "rotationDegrees": 60,
       "archetypeId": "kamillen_sommerwiese"
     },
@@ -15723,7 +15723,7 @@
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0.62,
+      "heightOffset": 0.58,
       "rotationDegrees": 240,
       "archetypeId": "oliven_terrasse"
     },
@@ -15737,7 +15737,7 @@
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0.62,
+      "heightOffset": 0.58,
       "rotationDegrees": 300,
       "archetypeId": null
     },
@@ -15751,7 +15751,7 @@
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0.62,
+      "heightOffset": 0.58,
       "rotationDegrees": 180,
       "archetypeId": null
     },
@@ -15760,40 +15760,40 @@
         "q": 32,
         "r": 17
       },
-      "biome": "oakForest",
+      "biome": "cherryBlossomGrove",
       "elevation": "l1Lowland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0.36,
+      "heightOffset": 0.38,
       "rotationDegrees": 300,
-      "archetypeId": "buchen_dom_lichtung"
+      "archetypeId": "magnolien_fruehlingshain"
     },
     {
       "coord": {
         "q": 33,
         "r": 17
       },
-      "biome": "oakForest",
+      "biome": "cherryBlossomGrove",
       "elevation": "l1Lowland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0.36,
+      "heightOffset": 0.38,
       "rotationDegrees": 0,
-      "archetypeId": "moos_farn_urwald"
+      "archetypeId": "magnolien_fruehlingshain"
     },
     {
       "coord": {
         "q": 34,
         "r": 17
       },
-      "biome": "oakForest",
+      "biome": "cherryBlossomGrove",
       "elevation": "l1Lowland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0.36,
+      "heightOffset": 0.38,
       "rotationDegrees": 120,
       "archetypeId": null
     },
@@ -15802,12 +15802,12 @@
         "q": 35,
         "r": 17
       },
-      "biome": "oakForest",
+      "biome": "cherryBlossomGrove",
       "elevation": "l1Lowland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0.36,
+      "heightOffset": 0.38,
       "rotationDegrees": 120,
       "archetypeId": null
     },
@@ -15816,12 +15816,12 @@
         "q": 36,
         "r": 17
       },
-      "biome": "oakForest",
+      "biome": "cherryBlossomGrove",
       "elevation": "l1Lowland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0.36,
+      "heightOffset": 0.38,
       "rotationDegrees": 300,
       "archetypeId": null
     },
@@ -16348,12 +16348,12 @@
         "q": 10,
         "r": 18
       },
-      "biome": "wildflowerMeadow",
+      "biome": "sunflowerMeadow",
       "elevation": "l1Lowland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0.2,
+      "heightOffset": 0.22,
       "rotationDegrees": 180,
       "archetypeId": null
     },
@@ -16362,26 +16362,26 @@
         "q": 11,
         "r": 18
       },
-      "biome": "wildflowerMeadow",
+      "biome": "sunflowerMeadow",
       "elevation": "l1Lowland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0.2,
+      "heightOffset": 0.22,
       "rotationDegrees": 120,
-      "archetypeId": "kamillen_sommerwiese"
+      "archetypeId": "honig_wildbienen_wiese"
     },
     {
       "coord": {
         "q": 12,
         "r": 18
       },
-      "biome": "wildflowerMeadow",
+      "biome": "sunflowerMeadow",
       "elevation": "l1Lowland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0.2,
+      "heightOffset": 0.22,
       "rotationDegrees": 240,
       "archetypeId": null
     },
@@ -16390,12 +16390,12 @@
         "q": 13,
         "r": 18
       },
-      "biome": "wildflowerMeadow",
+      "biome": "sunflowerMeadow",
       "elevation": "l1Lowland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0.2,
+      "heightOffset": 0.22,
       "rotationDegrees": 60,
       "archetypeId": null
     },
@@ -16418,12 +16418,12 @@
         "q": 15,
         "r": 18
       },
-      "biome": "wildflowerMeadow",
+      "biome": "sunflowerMeadow",
       "elevation": "l1Lowland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0.2,
+      "heightOffset": 0.22,
       "rotationDegrees": 180,
       "archetypeId": null
     },
@@ -16432,12 +16432,12 @@
         "q": 16,
         "r": 18
       },
-      "biome": "wildflowerMeadow",
+      "biome": "sunflowerMeadow",
       "elevation": "l1Lowland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0.2,
+      "heightOffset": 0.22,
       "rotationDegrees": 120,
       "archetypeId": null
     },
@@ -16460,40 +16460,40 @@
         "q": 18,
         "r": 18
       },
-      "biome": "wildflowerMeadow",
-      "elevation": "l1Lowland",
+      "biome": "wineHills",
+      "elevation": "l2Highland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0.2,
+      "heightOffset": 0.5,
       "rotationDegrees": 300,
-      "archetypeId": "roter_klatschmohn_hang"
+      "archetypeId": "zypressen_huegelkamm"
     },
     {
       "coord": {
         "q": 19,
         "r": 18
       },
-      "biome": "wildflowerMeadow",
-      "elevation": "l1Lowland",
+      "biome": "wineHills",
+      "elevation": "l2Highland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0.2,
+      "heightOffset": 0.5,
       "rotationDegrees": 240,
-      "archetypeId": "roter_klatschmohn_hang"
+      "archetypeId": "zypressen_huegelkamm"
     },
     {
       "coord": {
         "q": 20,
         "r": 18
       },
-      "biome": "wildflowerMeadow",
-      "elevation": "l1Lowland",
+      "biome": "wineHills",
+      "elevation": "l2Highland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0.2,
+      "heightOffset": 0.5,
       "rotationDegrees": 180,
       "archetypeId": null
     },
@@ -16502,14 +16502,14 @@
         "q": 21,
         "r": 18
       },
-      "biome": "wildflowerMeadow",
-      "elevation": "l1Lowland",
+      "biome": "wineHills",
+      "elevation": "l2Highland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0.2,
+      "heightOffset": 0.5,
       "rotationDegrees": 240,
-      "archetypeId": "kamillen_sommerwiese"
+      "archetypeId": "zypressen_huegelkamm"
     },
     {
       "coord": {
@@ -16591,7 +16591,7 @@
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0.2,
+      "heightOffset": 0.22,
       "rotationDegrees": 120,
       "archetypeId": "kamillen_sommerwiese"
     },
@@ -16614,12 +16614,12 @@
         "q": 29,
         "r": 18
       },
-      "biome": "wildflowerMeadow",
-      "elevation": "l1Lowland",
+      "biome": "terracedHills",
+      "elevation": "l2Highland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0.22,
+      "heightOffset": 0.58,
       "rotationDegrees": 240,
       "archetypeId": null
     },
@@ -16633,7 +16633,7 @@
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0.62,
+      "heightOffset": 0.58,
       "rotationDegrees": 240,
       "archetypeId": "kaffee_nebel_terrasse"
     },
@@ -16647,7 +16647,7 @@
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0.62,
+      "heightOffset": 0.58,
       "rotationDegrees": 0,
       "archetypeId": null
     },
@@ -16656,12 +16656,12 @@
         "q": 32,
         "r": 18
       },
-      "biome": "terracedHills",
-      "elevation": "l2Highland",
+      "biome": "cherryBlossomGrove",
+      "elevation": "l1Lowland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0.62,
+      "heightOffset": 0.38,
       "rotationDegrees": 120,
       "archetypeId": null
     },
@@ -16670,12 +16670,12 @@
         "q": 33,
         "r": 18
       },
-      "biome": "oakForest",
+      "biome": "cherryBlossomGrove",
       "elevation": "l1Lowland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0.36,
+      "heightOffset": 0.38,
       "rotationDegrees": 300,
       "archetypeId": null
     },
@@ -16698,12 +16698,12 @@
         "q": 35,
         "r": 18
       },
-      "biome": "oakForest",
+      "biome": "cherryBlossomGrove",
       "elevation": "l1Lowland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0.36,
+      "heightOffset": 0.38,
       "rotationDegrees": 60,
       "archetypeId": null
     },
@@ -16712,12 +16712,12 @@
         "q": 36,
         "r": 18
       },
-      "biome": "oakForest",
+      "biome": "cherryBlossomGrove",
       "elevation": "l1Lowland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0.36,
+      "heightOffset": 0.38,
       "rotationDegrees": 60,
       "archetypeId": null
     },
@@ -17244,12 +17244,12 @@
         "q": 10,
         "r": 19
       },
-      "biome": "wildflowerMeadow",
+      "biome": "sunflowerMeadow",
       "elevation": "l1Lowland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0.2,
+      "heightOffset": 0.22,
       "rotationDegrees": 240,
       "archetypeId": null
     },
@@ -17258,26 +17258,26 @@
         "q": 11,
         "r": 19
       },
-      "biome": "wildflowerMeadow",
+      "biome": "sunflowerMeadow",
       "elevation": "l1Lowland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0.2,
+      "heightOffset": 0.22,
       "rotationDegrees": 60,
-      "archetypeId": "kamillen_sommerwiese"
+      "archetypeId": "honig_wildbienen_wiese"
     },
     {
       "coord": {
         "q": 12,
         "r": 19
       },
-      "biome": "wildflowerMeadow",
+      "biome": "sunflowerMeadow",
       "elevation": "l1Lowland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0.2,
+      "heightOffset": 0.22,
       "rotationDegrees": 60,
       "archetypeId": "baobab_savanne"
     },
@@ -17286,26 +17286,26 @@
         "q": 13,
         "r": 19
       },
-      "biome": "wildflowerMeadow",
+      "biome": "sunflowerMeadow",
       "elevation": "l1Lowland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0.2,
+      "heightOffset": 0.22,
       "rotationDegrees": 0,
-      "archetypeId": "kamillen_sommerwiese"
+      "archetypeId": "honig_wildbienen_wiese"
     },
     {
       "coord": {
         "q": 14,
         "r": 19
       },
-      "biome": "wildflowerMeadow",
+      "biome": "sunflowerMeadow",
       "elevation": "l1Lowland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0.2,
+      "heightOffset": 0.22,
       "rotationDegrees": 0,
       "archetypeId": "nebel_wolkenwald"
     },
@@ -17314,26 +17314,26 @@
         "q": 15,
         "r": 19
       },
-      "biome": "wildflowerMeadow",
+      "biome": "sunflowerMeadow",
       "elevation": "l1Lowland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0.2,
+      "heightOffset": 0.22,
       "rotationDegrees": 300,
-      "archetypeId": "roter_klatschmohn_hang"
+      "archetypeId": "honig_wildbienen_wiese"
     },
     {
       "coord": {
         "q": 16,
         "r": 19
       },
-      "biome": "wildflowerMeadow",
+      "biome": "sunflowerMeadow",
       "elevation": "l1Lowland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0.2,
+      "heightOffset": 0.22,
       "rotationDegrees": 300,
       "archetypeId": null
     },
@@ -17342,12 +17342,12 @@
         "q": 17,
         "r": 19
       },
-      "biome": "wildflowerMeadow",
+      "biome": "sunflowerMeadow",
       "elevation": "l1Lowland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0.2,
+      "heightOffset": 0.22,
       "rotationDegrees": 120,
       "archetypeId": "zimt_rinden_hain"
     },
@@ -17356,26 +17356,26 @@
         "q": 18,
         "r": 19
       },
-      "biome": "wildflowerMeadow",
-      "elevation": "l1Lowland",
+      "biome": "wineHills",
+      "elevation": "l2Highland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0.2,
+      "heightOffset": 0.5,
       "rotationDegrees": 300,
-      "archetypeId": "roter_klatschmohn_hang"
+      "archetypeId": "zypressen_huegelkamm"
     },
     {
       "coord": {
         "q": 19,
         "r": 19
       },
-      "biome": "wildflowerMeadow",
-      "elevation": "l1Lowland",
+      "biome": "wineHills",
+      "elevation": "l2Highland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0.2,
+      "heightOffset": 0.5,
       "rotationDegrees": 240,
       "archetypeId": null
     },
@@ -17384,12 +17384,12 @@
         "q": 20,
         "r": 19
       },
-      "biome": "wildflowerMeadow",
-      "elevation": "l1Lowland",
+      "biome": "wineHills",
+      "elevation": "l2Highland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0.2,
+      "heightOffset": 0.5,
       "rotationDegrees": 240,
       "archetypeId": null
     },
@@ -17398,12 +17398,12 @@
         "q": 21,
         "r": 19
       },
-      "biome": "wildflowerMeadow",
-      "elevation": "l1Lowland",
+      "biome": "wineHills",
+      "elevation": "l2Highland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0.2,
+      "heightOffset": 0.5,
       "rotationDegrees": 240,
       "archetypeId": null
     },
@@ -17487,7 +17487,7 @@
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0.2,
+      "heightOffset": 0.22,
       "rotationDegrees": 60,
       "archetypeId": "roter_klatschmohn_hang"
     },
@@ -17524,14 +17524,14 @@
         "q": 30,
         "r": 19
       },
-      "biome": "wildflowerMeadow",
-      "elevation": "l1Lowland",
+      "biome": "terracedHills",
+      "elevation": "l2Highland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0.22,
+      "heightOffset": 0.58,
       "rotationDegrees": 0,
-      "archetypeId": "kamillen_sommerwiese"
+      "archetypeId": "kaffee_nebel_terrasse"
     },
     {
       "coord": {
@@ -17543,7 +17543,7 @@
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0.62,
+      "heightOffset": 0.58,
       "rotationDegrees": 0,
       "archetypeId": "oliven_terrasse"
     },
@@ -17557,7 +17557,7 @@
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0.62,
+      "heightOffset": 0.58,
       "rotationDegrees": 300,
       "archetypeId": null
     },
@@ -17566,12 +17566,12 @@
         "q": 33,
         "r": 19
       },
-      "biome": "oakForest",
+      "biome": "cherryBlossomGrove",
       "elevation": "l1Lowland",
       "resource": "none",
       "hasRiver": true,
       "humanStructureCount": 0,
-      "heightOffset": 0.36,
+      "heightOffset": 0.38,
       "rotationDegrees": 0,
       "archetypeId": null
     },
@@ -17580,12 +17580,12 @@
         "q": 34,
         "r": 19
       },
-      "biome": "oakForest",
+      "biome": "cherryBlossomGrove",
       "elevation": "l1Lowland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0.36,
+      "heightOffset": 0.38,
       "rotationDegrees": 120,
       "archetypeId": null
     },
@@ -17594,12 +17594,12 @@
         "q": 35,
         "r": 19
       },
-      "biome": "oakForest",
+      "biome": "cherryBlossomGrove",
       "elevation": "l1Lowland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0.36,
+      "heightOffset": 0.38,
       "rotationDegrees": 300,
       "archetypeId": null
     },
@@ -17608,12 +17608,12 @@
         "q": 36,
         "r": 19
       },
-      "biome": "oakForest",
+      "biome": "cherryBlossomGrove",
       "elevation": "l1Lowland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0.36,
+      "heightOffset": 0.38,
       "rotationDegrees": 240,
       "archetypeId": null
     },
@@ -17622,12 +17622,12 @@
         "q": 37,
         "r": 19
       },
-      "biome": "oakForest",
+      "biome": "cherryBlossomGrove",
       "elevation": "l1Lowland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0.36,
+      "heightOffset": 0.38,
       "rotationDegrees": 300,
       "archetypeId": null
     },
@@ -18140,12 +18140,12 @@
         "q": 10,
         "r": 20
       },
-      "biome": "wildflowerMeadow",
+      "biome": "sunflowerMeadow",
       "elevation": "l1Lowland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0.2,
+      "heightOffset": 0.22,
       "rotationDegrees": 300,
       "archetypeId": null
     },
@@ -18154,14 +18154,14 @@
         "q": 11,
         "r": 20
       },
-      "biome": "wildflowerMeadow",
+      "biome": "sunflowerMeadow",
       "elevation": "l1Lowland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0.2,
+      "heightOffset": 0.22,
       "rotationDegrees": 240,
-      "archetypeId": "kamillen_sommerwiese"
+      "archetypeId": "honig_wildbienen_wiese"
     },
     {
       "coord": {
@@ -18182,21 +18182,21 @@
         "q": 13,
         "r": 20
       },
-      "biome": "wildflowerMeadow",
+      "biome": "goldenWheat",
       "elevation": "l1Lowland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
       "heightOffset": 0.2,
       "rotationDegrees": 300,
-      "archetypeId": "kamillen_sommerwiese"
+      "archetypeId": "raps_gold_ebene"
     },
     {
       "coord": {
         "q": 14,
         "r": 20
       },
-      "biome": "wildflowerMeadow",
+      "biome": "goldenWheat",
       "elevation": "l1Lowland",
       "resource": "none",
       "hasRiver": false,
@@ -18210,96 +18210,96 @@
         "q": 15,
         "r": 20
       },
-      "biome": "wildflowerMeadow",
+      "biome": "sunflowerMeadow",
       "elevation": "l1Lowland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0.2,
+      "heightOffset": 0.22,
       "rotationDegrees": 180,
-      "archetypeId": "roter_klatschmohn_hang"
+      "archetypeId": "honig_wildbienen_wiese"
     },
     {
       "coord": {
         "q": 16,
         "r": 20
       },
-      "biome": "wildflowerMeadow",
+      "biome": "sunflowerMeadow",
       "elevation": "l1Lowland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0.2,
+      "heightOffset": 0.22,
       "rotationDegrees": 60,
-      "archetypeId": "roter_klatschmohn_hang"
+      "archetypeId": "honig_wildbienen_wiese"
     },
     {
       "coord": {
         "q": 17,
         "r": 20
       },
-      "biome": "wildflowerMeadow",
+      "biome": "sunflowerMeadow",
       "elevation": "l1Lowland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0.2,
+      "heightOffset": 0.22,
       "rotationDegrees": 60,
-      "archetypeId": "kamillen_sommerwiese"
+      "archetypeId": "honig_wildbienen_wiese"
     },
     {
       "coord": {
         "q": 18,
         "r": 20
       },
-      "biome": "wildflowerMeadow",
-      "elevation": "l1Lowland",
+      "biome": "wineHills",
+      "elevation": "l2Highland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0.2,
+      "heightOffset": 0.5,
       "rotationDegrees": 120,
-      "archetypeId": "roter_klatschmohn_hang"
+      "archetypeId": "zypressen_huegelkamm"
     },
     {
       "coord": {
         "q": 19,
         "r": 20
       },
-      "biome": "wildflowerMeadow",
-      "elevation": "l1Lowland",
+      "biome": "wineHills",
+      "elevation": "l2Highland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0.2,
+      "heightOffset": 0.5,
       "rotationDegrees": 300,
-      "archetypeId": "roter_klatschmohn_hang"
+      "archetypeId": "zypressen_huegelkamm"
     },
     {
       "coord": {
         "q": 20,
         "r": 20
       },
-      "biome": "wildflowerMeadow",
-      "elevation": "l1Lowland",
+      "biome": "wineHills",
+      "elevation": "l2Highland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0.2,
+      "heightOffset": 0.5,
       "rotationDegrees": 180,
-      "archetypeId": "kamillen_sommerwiese"
+      "archetypeId": "zypressen_huegelkamm"
     },
     {
       "coord": {
         "q": 21,
         "r": 20
       },
-      "biome": "wildflowerMeadow",
-      "elevation": "l1Lowland",
+      "biome": "wineHills",
+      "elevation": "l2Highland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0.2,
+      "heightOffset": 0.5,
       "rotationDegrees": 180,
       "archetypeId": null
     },
@@ -18308,14 +18308,14 @@
         "q": 22,
         "r": 20
       },
-      "biome": "wildflowerMeadow",
-      "elevation": "l1Lowland",
+      "biome": "wineHills",
+      "elevation": "l2Highland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0.2,
+      "heightOffset": 0.5,
       "rotationDegrees": 0,
-      "archetypeId": "roter_klatschmohn_hang"
+      "archetypeId": "zypressen_huegelkamm"
     },
     {
       "coord": {
@@ -18383,7 +18383,7 @@
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0.2,
+      "heightOffset": 0.22,
       "rotationDegrees": 300,
       "archetypeId": "kamillen_sommerwiese"
     },
@@ -18434,14 +18434,14 @@
         "q": 31,
         "r": 20
       },
-      "biome": "wildflowerMeadow",
-      "elevation": "l1Lowland",
+      "biome": "terracedHills",
+      "elevation": "l2Highland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0.22,
+      "heightOffset": 0.58,
       "rotationDegrees": 300,
-      "archetypeId": "roter_klatschmohn_hang"
+      "archetypeId": "oliven_terrasse"
     },
     {
       "coord": {
@@ -18453,7 +18453,7 @@
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0.62,
+      "heightOffset": 0.58,
       "rotationDegrees": 300,
       "archetypeId": null
     },
@@ -18462,12 +18462,12 @@
         "q": 33,
         "r": 20
       },
-      "biome": "oakForest",
+      "biome": "cherryBlossomGrove",
       "elevation": "l1Lowland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0.36,
+      "heightOffset": 0.38,
       "rotationDegrees": 180,
       "archetypeId": null
     },
@@ -18476,12 +18476,12 @@
         "q": 34,
         "r": 20
       },
-      "biome": "oakForest",
+      "biome": "cherryBlossomGrove",
       "elevation": "l1Lowland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0.36,
+      "heightOffset": 0.38,
       "rotationDegrees": 180,
       "archetypeId": null
     },
@@ -18490,12 +18490,12 @@
         "q": 35,
         "r": 20
       },
-      "biome": "oakForest",
+      "biome": "cherryBlossomGrove",
       "elevation": "l1Lowland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0.36,
+      "heightOffset": 0.38,
       "rotationDegrees": 60,
       "archetypeId": null
     },
@@ -18504,12 +18504,12 @@
         "q": 36,
         "r": 20
       },
-      "biome": "oakForest",
+      "biome": "cherryBlossomGrove",
       "elevation": "l1Lowland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0.36,
+      "heightOffset": 0.38,
       "rotationDegrees": 60,
       "archetypeId": null
     },
@@ -18518,12 +18518,12 @@
         "q": 37,
         "r": 20
       },
-      "biome": "oakForest",
+      "biome": "cherryBlossomGrove",
       "elevation": "l1Lowland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0.36,
+      "heightOffset": 0.38,
       "rotationDegrees": 0,
       "archetypeId": null
     },
@@ -19036,49 +19036,49 @@
         "q": 10,
         "r": 21
       },
-      "biome": "wildflowerMeadow",
+      "biome": "goldenWheat",
       "elevation": "l1Lowland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
       "heightOffset": 0.2,
       "rotationDegrees": 60,
-      "archetypeId": "roter_klatschmohn_hang"
+      "archetypeId": "raps_gold_ebene"
     },
     {
       "coord": {
         "q": 11,
         "r": 21
       },
-      "biome": "wildflowerMeadow",
+      "biome": "goldenWheat",
       "elevation": "l1Lowland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
       "heightOffset": 0.2,
       "rotationDegrees": 120,
-      "archetypeId": "kamillen_sommerwiese"
+      "archetypeId": "raps_gold_ebene"
     },
     {
       "coord": {
         "q": 12,
         "r": 21
       },
-      "biome": "wildflowerMeadow",
+      "biome": "goldenWheat",
       "elevation": "l1Lowland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
       "heightOffset": 0.2,
       "rotationDegrees": 240,
-      "archetypeId": "roter_klatschmohn_hang"
+      "archetypeId": "raps_gold_ebene"
     },
     {
       "coord": {
         "q": 13,
         "r": 21
       },
-      "biome": "wildflowerMeadow",
+      "biome": "goldenWheat",
       "elevation": "l1Lowland",
       "resource": "none",
       "hasRiver": false,
@@ -19092,7 +19092,7 @@
         "q": 14,
         "r": 21
       },
-      "biome": "wildflowerMeadow",
+      "biome": "goldenWheat",
       "elevation": "l1Lowland",
       "resource": "none",
       "hasRiver": false,
@@ -19106,7 +19106,7 @@
         "q": 15,
         "r": 21
       },
-      "biome": "wildflowerMeadow",
+      "biome": "goldenWheat",
       "elevation": "l1Lowland",
       "resource": "none",
       "hasRiver": false,
@@ -19120,12 +19120,12 @@
         "q": 16,
         "r": 21
       },
-      "biome": "wildflowerMeadow",
+      "biome": "sunflowerMeadow",
       "elevation": "l1Lowland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0.2,
+      "heightOffset": 0.22,
       "rotationDegrees": 180,
       "archetypeId": null
     },
@@ -19134,26 +19134,26 @@
         "q": 17,
         "r": 21
       },
-      "biome": "wildflowerMeadow",
+      "biome": "sunflowerMeadow",
       "elevation": "l1Lowland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0.2,
+      "heightOffset": 0.22,
       "rotationDegrees": 120,
-      "archetypeId": "roter_klatschmohn_hang"
+      "archetypeId": "honig_wildbienen_wiese"
     },
     {
       "coord": {
         "q": 18,
         "r": 21
       },
-      "biome": "wildflowerMeadow",
+      "biome": "sunflowerMeadow",
       "elevation": "l1Lowland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0.2,
+      "heightOffset": 0.22,
       "rotationDegrees": 300,
       "archetypeId": null
     },
@@ -19162,40 +19162,40 @@
         "q": 19,
         "r": 21
       },
-      "biome": "wildflowerMeadow",
-      "elevation": "l1Lowland",
+      "biome": "wineHills",
+      "elevation": "l2Highland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0.2,
+      "heightOffset": 0.5,
       "rotationDegrees": 240,
-      "archetypeId": "roter_klatschmohn_hang"
+      "archetypeId": "zypressen_huegelkamm"
     },
     {
       "coord": {
         "q": 20,
         "r": 21
       },
-      "biome": "wildflowerMeadow",
-      "elevation": "l1Lowland",
+      "biome": "wineHills",
+      "elevation": "l2Highland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0.2,
+      "heightOffset": 0.5,
       "rotationDegrees": 240,
-      "archetypeId": "kamillen_sommerwiese"
+      "archetypeId": "zypressen_huegelkamm"
     },
     {
       "coord": {
         "q": 21,
         "r": 21
       },
-      "biome": "wildflowerMeadow",
-      "elevation": "l1Lowland",
+      "biome": "wineHills",
+      "elevation": "l2Highland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0.2,
+      "heightOffset": 0.5,
       "rotationDegrees": 300,
       "archetypeId": null
     },
@@ -19204,12 +19204,12 @@
         "q": 22,
         "r": 21
       },
-      "biome": "wildflowerMeadow",
-      "elevation": "l1Lowland",
+      "biome": "wineHills",
+      "elevation": "l2Highland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0.2,
+      "heightOffset": 0.5,
       "rotationDegrees": 300,
       "archetypeId": null
     },
@@ -19279,7 +19279,7 @@
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0.2,
+      "heightOffset": 0.22,
       "rotationDegrees": 120,
       "archetypeId": "kamillen_sommerwiese"
     },
@@ -19344,12 +19344,12 @@
         "q": 32,
         "r": 21
       },
-      "biome": "wildflowerMeadow",
-      "elevation": "l1Lowland",
+      "biome": "terracedHills",
+      "elevation": "l2Highland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0.22,
+      "heightOffset": 0.58,
       "rotationDegrees": 120,
       "archetypeId": null
     },
@@ -19946,7 +19946,7 @@
         "q": 11,
         "r": 22
       },
-      "biome": "wildflowerMeadow",
+      "biome": "goldenWheat",
       "elevation": "l1Lowland",
       "resource": "none",
       "hasRiver": false,
@@ -19960,12 +19960,12 @@
         "q": 12,
         "r": 22
       },
-      "biome": "sunflowerMeadow",
+      "biome": "goldenWheat",
       "elevation": "l1Lowland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0.22,
+      "heightOffset": 0.2,
       "rotationDegrees": 120,
       "archetypeId": null
     },
@@ -19974,26 +19974,26 @@
         "q": 13,
         "r": 22
       },
-      "biome": "sunflowerMeadow",
+      "biome": "goldenWheat",
       "elevation": "l1Lowland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0.22,
+      "heightOffset": 0.2,
       "rotationDegrees": 0,
-      "archetypeId": "honig_wildbienen_wiese"
+      "archetypeId": "raps_gold_ebene"
     },
     {
       "coord": {
         "q": 14,
         "r": 22
       },
-      "biome": "sunflowerMeadow",
+      "biome": "goldenWheat",
       "elevation": "l1Lowland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0.22,
+      "heightOffset": 0.2,
       "rotationDegrees": 120,
       "archetypeId": null
     },
@@ -20016,21 +20016,21 @@
         "q": 16,
         "r": 22
       },
-      "biome": "wildflowerMeadow",
+      "biome": "goldenWheat",
       "elevation": "l1Lowland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
       "heightOffset": 0.2,
       "rotationDegrees": 300,
-      "archetypeId": "kamillen_sommerwiese"
+      "archetypeId": "raps_gold_ebene"
     },
     {
       "coord": {
         "q": 17,
         "r": 22
       },
-      "biome": "wildflowerMeadow",
+      "biome": "goldenWheat",
       "elevation": "l1Lowland",
       "resource": "none",
       "hasRiver": false,
@@ -20044,12 +20044,12 @@
         "q": 18,
         "r": 22
       },
-      "biome": "wildflowerMeadow",
+      "biome": "sunflowerMeadow",
       "elevation": "l1Lowland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0.2,
+      "heightOffset": 0.22,
       "rotationDegrees": 300,
       "archetypeId": null
     },
@@ -20058,12 +20058,12 @@
         "q": 19,
         "r": 22
       },
-      "biome": "wildflowerMeadow",
+      "biome": "sunflowerMeadow",
       "elevation": "l1Lowland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0.2,
+      "heightOffset": 0.22,
       "rotationDegrees": 60,
       "archetypeId": null
     },
@@ -20072,12 +20072,12 @@
         "q": 20,
         "r": 22
       },
-      "biome": "wildflowerMeadow",
-      "elevation": "l1Lowland",
+      "biome": "wineHills",
+      "elevation": "l2Highland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0.2,
+      "heightOffset": 0.5,
       "rotationDegrees": 240,
       "archetypeId": null
     },
@@ -20086,26 +20086,26 @@
         "q": 21,
         "r": 22
       },
-      "biome": "wildflowerMeadow",
-      "elevation": "l1Lowland",
+      "biome": "wineHills",
+      "elevation": "l2Highland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0.2,
+      "heightOffset": 0.5,
       "rotationDegrees": 60,
-      "archetypeId": "kamillen_sommerwiese"
+      "archetypeId": "zypressen_huegelkamm"
     },
     {
       "coord": {
         "q": 22,
         "r": 22
       },
-      "biome": "wildflowerMeadow",
-      "elevation": "l1Lowland",
+      "biome": "wineHills",
+      "elevation": "l2Highland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0.2,
+      "heightOffset": 0.5,
       "rotationDegrees": 180,
       "archetypeId": null
     },
@@ -20175,7 +20175,7 @@
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0.2,
+      "heightOffset": 0.22,
       "rotationDegrees": 120,
       "archetypeId": "roter_klatschmohn_hang"
     },
@@ -20814,26 +20814,26 @@
         "q": 9,
         "r": 23
       },
-      "biome": "wildflowerMeadow",
+      "biome": "goldenWheat",
       "elevation": "l1Lowland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
       "heightOffset": 0.2,
       "rotationDegrees": 60,
-      "archetypeId": "kamillen_sommerwiese"
+      "archetypeId": "raps_gold_ebene"
     },
     {
       "coord": {
         "q": 10,
         "r": 23
       },
-      "biome": "sunflowerMeadow",
+      "biome": "goldenWheat",
       "elevation": "l1Lowland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0.22,
+      "heightOffset": 0.2,
       "rotationDegrees": 120,
       "archetypeId": null
     },
@@ -20842,12 +20842,12 @@
         "q": 11,
         "r": 23
       },
-      "biome": "sunflowerMeadow",
+      "biome": "goldenWheat",
       "elevation": "l1Lowland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0.22,
+      "heightOffset": 0.2,
       "rotationDegrees": 120,
       "archetypeId": null
     },
@@ -20856,12 +20856,12 @@
         "q": 12,
         "r": 23
       },
-      "biome": "sunflowerMeadow",
+      "biome": "goldenWheat",
       "elevation": "l1Lowland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0.22,
+      "heightOffset": 0.2,
       "rotationDegrees": 240,
       "archetypeId": null
     },
@@ -20870,12 +20870,12 @@
         "q": 13,
         "r": 23
       },
-      "biome": "sunflowerMeadow",
+      "biome": "goldenWheat",
       "elevation": "l1Lowland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0.22,
+      "heightOffset": 0.2,
       "rotationDegrees": 60,
       "archetypeId": null
     },
@@ -20884,12 +20884,12 @@
         "q": 14,
         "r": 23
       },
-      "biome": "sunflowerMeadow",
+      "biome": "goldenWheat",
       "elevation": "l1Lowland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0.22,
+      "heightOffset": 0.2,
       "rotationDegrees": 240,
       "archetypeId": null
     },
@@ -20898,12 +20898,12 @@
         "q": 15,
         "r": 23
       },
-      "biome": "sunflowerMeadow",
+      "biome": "goldenWheat",
       "elevation": "l1Lowland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0.22,
+      "heightOffset": 0.2,
       "rotationDegrees": 240,
       "archetypeId": "palmen_lagunen_bucht"
     },
@@ -20912,12 +20912,12 @@
         "q": 16,
         "r": 23
       },
-      "biome": "sunflowerMeadow",
+      "biome": "goldenWheat",
       "elevation": "l1Lowland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0.22,
+      "heightOffset": 0.2,
       "rotationDegrees": 0,
       "archetypeId": "perlen_atoll_saum"
     },
@@ -20926,7 +20926,7 @@
         "q": 17,
         "r": 23
       },
-      "biome": "wildflowerMeadow",
+      "biome": "goldenWheat",
       "elevation": "l1Lowland",
       "resource": "none",
       "hasRiver": false,
@@ -20940,7 +20940,7 @@
         "q": 18,
         "r": 23
       },
-      "biome": "wildflowerMeadow",
+      "biome": "goldenWheat",
       "elevation": "l1Lowland",
       "resource": "none",
       "hasRiver": false,
@@ -20954,26 +20954,26 @@
         "q": 19,
         "r": 23
       },
-      "biome": "wildflowerMeadow",
+      "biome": "sunflowerMeadow",
       "elevation": "l1Lowland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0.2,
+      "heightOffset": 0.22,
       "rotationDegrees": 180,
-      "archetypeId": "kamillen_sommerwiese"
+      "archetypeId": "honig_wildbienen_wiese"
     },
     {
       "coord": {
         "q": 20,
         "r": 23
       },
-      "biome": "wildflowerMeadow",
+      "biome": "sunflowerMeadow",
       "elevation": "l1Lowland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0.2,
+      "heightOffset": 0.22,
       "rotationDegrees": 60,
       "archetypeId": null
     },
@@ -20982,12 +20982,12 @@
         "q": 21,
         "r": 23
       },
-      "biome": "wildflowerMeadow",
-      "elevation": "l1Lowland",
+      "biome": "wineHills",
+      "elevation": "l2Highland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0.2,
+      "heightOffset": 0.5,
       "rotationDegrees": 0,
       "archetypeId": null
     },
@@ -20996,12 +20996,12 @@
         "q": 22,
         "r": 23
       },
-      "biome": "wildflowerMeadow",
-      "elevation": "l1Lowland",
+      "biome": "wineHills",
+      "elevation": "l2Highland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0.2,
+      "heightOffset": 0.5,
       "rotationDegrees": 0,
       "archetypeId": null
     },
@@ -21071,7 +21071,7 @@
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0.2,
+      "heightOffset": 0.22,
       "rotationDegrees": 60,
       "archetypeId": null
     },
@@ -21136,12 +21136,12 @@
         "q": 32,
         "r": 23
       },
-      "biome": "wildflowerMeadow",
+      "biome": "oakForest",
       "elevation": "l1Lowland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0.22,
+      "heightOffset": 0.36,
       "rotationDegrees": 240,
       "archetypeId": null
     },
@@ -21724,26 +21724,26 @@
         "q": 10,
         "r": 24
       },
-      "biome": "sunflowerMeadow",
+      "biome": "goldenWheat",
       "elevation": "l1Lowland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0.22,
+      "heightOffset": 0.2,
       "rotationDegrees": 180,
-      "archetypeId": "honig_wildbienen_wiese"
+      "archetypeId": "raps_gold_ebene"
     },
     {
       "coord": {
         "q": 11,
         "r": 24
       },
-      "biome": "sunflowerMeadow",
+      "biome": "goldenWheat",
       "elevation": "l1Lowland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0.22,
+      "heightOffset": 0.2,
       "rotationDegrees": 300,
       "archetypeId": null
     },
@@ -21752,54 +21752,54 @@
         "q": 12,
         "r": 24
       },
-      "biome": "sunflowerMeadow",
+      "biome": "goldenWheat",
       "elevation": "l1Lowland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0.22,
+      "heightOffset": 0.2,
       "rotationDegrees": 60,
-      "archetypeId": "honig_wildbienen_wiese"
+      "archetypeId": "raps_gold_ebene"
     },
     {
       "coord": {
         "q": 13,
         "r": 24
       },
-      "biome": "sunflowerMeadow",
+      "biome": "goldenWheat",
       "elevation": "l1Lowland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0.22,
+      "heightOffset": 0.2,
       "rotationDegrees": 300,
-      "archetypeId": "honig_wildbienen_wiese"
+      "archetypeId": "raps_gold_ebene"
     },
     {
       "coord": {
         "q": 14,
         "r": 24
       },
-      "biome": "sunflowerMeadow",
+      "biome": "goldenWheat",
       "elevation": "l1Lowland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0.22,
+      "heightOffset": 0.2,
       "rotationDegrees": 240,
-      "archetypeId": "honig_wildbienen_wiese"
+      "archetypeId": "raps_gold_ebene"
     },
     {
       "coord": {
         "q": 15,
         "r": 24
       },
-      "biome": "sunflowerMeadow",
+      "biome": "goldenWheat",
       "elevation": "l1Lowland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0.22,
+      "heightOffset": 0.2,
       "rotationDegrees": 300,
       "archetypeId": null
     },
@@ -21808,12 +21808,12 @@
         "q": 16,
         "r": 24
       },
-      "biome": "sunflowerMeadow",
+      "biome": "goldenWheat",
       "elevation": "l1Lowland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0.22,
+      "heightOffset": 0.2,
       "rotationDegrees": 120,
       "archetypeId": null
     },
@@ -21822,12 +21822,12 @@
         "q": 17,
         "r": 24
       },
-      "biome": "sunflowerMeadow",
+      "biome": "goldenWheat",
       "elevation": "l1Lowland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0.22,
+      "heightOffset": 0.2,
       "rotationDegrees": 300,
       "archetypeId": null
     },
@@ -21836,12 +21836,12 @@
         "q": 18,
         "r": 24
       },
-      "biome": "sunflowerMeadow",
+      "biome": "goldenWheat",
       "elevation": "l1Lowland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0.22,
+      "heightOffset": 0.2,
       "rotationDegrees": 300,
       "archetypeId": null
     },
@@ -21850,7 +21850,7 @@
         "q": 19,
         "r": 24
       },
-      "biome": "wildflowerMeadow",
+      "biome": "goldenWheat",
       "elevation": "l1Lowland",
       "resource": "none",
       "hasRiver": false,
@@ -21864,26 +21864,26 @@
         "q": 20,
         "r": 24
       },
-      "biome": "wildflowerMeadow",
+      "biome": "sunflowerMeadow",
       "elevation": "l1Lowland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0.2,
+      "heightOffset": 0.22,
       "rotationDegrees": 120,
-      "archetypeId": "kamillen_sommerwiese"
+      "archetypeId": "honig_wildbienen_wiese"
     },
     {
       "coord": {
         "q": 21,
         "r": 24
       },
-      "biome": "wildflowerMeadow",
+      "biome": "sunflowerMeadow",
       "elevation": "l1Lowland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0.2,
+      "heightOffset": 0.22,
       "rotationDegrees": 60,
       "archetypeId": null
     },
@@ -21892,14 +21892,14 @@
         "q": 22,
         "r": 24
       },
-      "biome": "wildflowerMeadow",
-      "elevation": "l1Lowland",
+      "biome": "wineHills",
+      "elevation": "l2Highland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0.2,
+      "heightOffset": 0.5,
       "rotationDegrees": 0,
-      "archetypeId": "kamillen_sommerwiese"
+      "archetypeId": "zypressen_huegelkamm"
     },
     {
       "coord": {
@@ -21967,7 +21967,7 @@
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0.2,
+      "heightOffset": 0.22,
       "rotationDegrees": 180,
       "archetypeId": null
     },
@@ -22032,12 +22032,12 @@
         "q": 32,
         "r": 24
       },
-      "biome": "wildflowerMeadow",
+      "biome": "oakForest",
       "elevation": "l1Lowland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0.22,
+      "heightOffset": 0.36,
       "rotationDegrees": 240,
       "archetypeId": null
     },
@@ -22606,26 +22606,26 @@
         "q": 9,
         "r": 25
       },
-      "biome": "sunflowerMeadow",
+      "biome": "goldenWheat",
       "elevation": "l1Lowland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0.22,
+      "heightOffset": 0.2,
       "rotationDegrees": 120,
-      "archetypeId": "honig_wildbienen_wiese"
+      "archetypeId": "raps_gold_ebene"
     },
     {
       "coord": {
         "q": 10,
         "r": 25
       },
-      "biome": "sunflowerMeadow",
+      "biome": "goldenWheat",
       "elevation": "l1Lowland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0.22,
+      "heightOffset": 0.2,
       "rotationDegrees": 180,
       "archetypeId": null
     },
@@ -22634,12 +22634,12 @@
         "q": 11,
         "r": 25
       },
-      "biome": "sunflowerMeadow",
+      "biome": "goldenWheat",
       "elevation": "l1Lowland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0.22,
+      "heightOffset": 0.2,
       "rotationDegrees": 120,
       "archetypeId": null
     },
@@ -22648,12 +22648,12 @@
         "q": 12,
         "r": 25
       },
-      "biome": "sunflowerMeadow",
+      "biome": "goldenWheat",
       "elevation": "l1Lowland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0.22,
+      "heightOffset": 0.2,
       "rotationDegrees": 300,
       "archetypeId": null
     },
@@ -22662,12 +22662,12 @@
         "q": 13,
         "r": 25
       },
-      "biome": "sunflowerMeadow",
+      "biome": "goldenWheat",
       "elevation": "l1Lowland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0.22,
+      "heightOffset": 0.2,
       "rotationDegrees": 180,
       "archetypeId": null
     },
@@ -22676,12 +22676,12 @@
         "q": 14,
         "r": 25
       },
-      "biome": "sunflowerMeadow",
+      "biome": "goldenWheat",
       "elevation": "l1Lowland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0.22,
+      "heightOffset": 0.2,
       "rotationDegrees": 0,
       "archetypeId": null
     },
@@ -22690,12 +22690,12 @@
         "q": 15,
         "r": 25
       },
-      "biome": "sunflowerMeadow",
+      "biome": "goldenWheat",
       "elevation": "l1Lowland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0.22,
+      "heightOffset": 0.2,
       "rotationDegrees": 180,
       "archetypeId": null
     },
@@ -22704,12 +22704,12 @@
         "q": 16,
         "r": 25
       },
-      "biome": "sunflowerMeadow",
+      "biome": "goldenWheat",
       "elevation": "l1Lowland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0.22,
+      "heightOffset": 0.2,
       "rotationDegrees": 180,
       "archetypeId": null
     },
@@ -22718,40 +22718,40 @@
         "q": 17,
         "r": 25
       },
-      "biome": "sunflowerMeadow",
+      "biome": "goldenWheat",
       "elevation": "l1Lowland",
-      "resource": "none",
+      "resource": "wildWheat",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0.22,
+      "heightOffset": 0.2,
       "rotationDegrees": 240,
-      "archetypeId": "honig_wildbienen_wiese"
+      "archetypeId": "raps_gold_ebene"
     },
     {
       "coord": {
         "q": 18,
         "r": 25
       },
-      "biome": "sunflowerMeadow",
+      "biome": "goldenWheat",
       "elevation": "l1Lowland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0.22,
+      "heightOffset": 0.2,
       "rotationDegrees": 180,
-      "archetypeId": "honig_wildbienen_wiese"
+      "archetypeId": "raps_gold_ebene"
     },
     {
       "coord": {
         "q": 19,
         "r": 25
       },
-      "biome": "sunflowerMeadow",
+      "biome": "goldenWheat",
       "elevation": "l1Lowland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0.22,
+      "heightOffset": 0.2,
       "rotationDegrees": 120,
       "archetypeId": null
     },
@@ -22760,7 +22760,7 @@
         "q": 20,
         "r": 25
       },
-      "biome": "wildflowerMeadow",
+      "biome": "goldenWheat",
       "elevation": "l1Lowland",
       "resource": "none",
       "hasRiver": false,
@@ -22774,12 +22774,12 @@
         "q": 21,
         "r": 25
       },
-      "biome": "wildflowerMeadow",
+      "biome": "sunflowerMeadow",
       "elevation": "l1Lowland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0.2,
+      "heightOffset": 0.22,
       "rotationDegrees": 120,
       "archetypeId": null
     },
@@ -22788,12 +22788,12 @@
         "q": 22,
         "r": 25
       },
-      "biome": "wildflowerMeadow",
+      "biome": "sunflowerMeadow",
       "elevation": "l1Lowland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0.2,
+      "heightOffset": 0.22,
       "rotationDegrees": 0,
       "archetypeId": null
     },
@@ -22863,7 +22863,7 @@
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0.2,
+      "heightOffset": 0.22,
       "rotationDegrees": 300,
       "archetypeId": null
     },
@@ -22928,14 +22928,14 @@
         "q": 32,
         "r": 25
       },
-      "biome": "oakForest",
+      "biome": "crimsonMapleGrove",
       "elevation": "l1Lowland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
       "heightOffset": 0.36,
       "rotationDegrees": 180,
-      "archetypeId": "buchen_dom_lichtung"
+      "archetypeId": "scharlach_ahorn_tal"
     },
     {
       "coord": {
@@ -23012,12 +23012,12 @@
         "q": 38,
         "r": 25
       },
-      "biome": "oakForest",
+      "biome": "cherryBlossomGrove",
       "elevation": "l1Lowland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0.36,
+      "heightOffset": 0.38,
       "rotationDegrees": 60,
       "archetypeId": null
     },
@@ -23502,12 +23502,12 @@
         "q": 9,
         "r": 26
       },
-      "biome": "sunflowerMeadow",
+      "biome": "goldenWheat",
       "elevation": "l1Lowland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0.22,
+      "heightOffset": 0.2,
       "rotationDegrees": 60,
       "archetypeId": null
     },
@@ -23530,26 +23530,26 @@
         "q": 11,
         "r": 26
       },
-      "biome": "sunflowerMeadow",
+      "biome": "goldenWheat",
       "elevation": "l1Lowland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0.22,
+      "heightOffset": 0.2,
       "rotationDegrees": 60,
-      "archetypeId": "honig_wildbienen_wiese"
+      "archetypeId": "raps_gold_ebene"
     },
     {
       "coord": {
         "q": 12,
         "r": 26
       },
-      "biome": "sunflowerMeadow",
+      "biome": "goldenWheat",
       "elevation": "l1Lowland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0.22,
+      "heightOffset": 0.2,
       "rotationDegrees": 180,
       "archetypeId": null
     },
@@ -23558,26 +23558,26 @@
         "q": 13,
         "r": 26
       },
-      "biome": "sunflowerMeadow",
+      "biome": "goldenWheat",
       "elevation": "l1Lowland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0.22,
+      "heightOffset": 0.2,
       "rotationDegrees": 240,
-      "archetypeId": "honig_wildbienen_wiese"
+      "archetypeId": "raps_gold_ebene"
     },
     {
       "coord": {
         "q": 14,
         "r": 26
       },
-      "biome": "sunflowerMeadow",
+      "biome": "goldenWheat",
       "elevation": "l1Lowland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0.22,
+      "heightOffset": 0.2,
       "rotationDegrees": 0,
       "archetypeId": null
     },
@@ -23586,26 +23586,26 @@
         "q": 15,
         "r": 26
       },
-      "biome": "sunflowerMeadow",
+      "biome": "goldenWheat",
       "elevation": "l1Lowland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0.22,
+      "heightOffset": 0.2,
       "rotationDegrees": 240,
-      "archetypeId": "honig_wildbienen_wiese"
+      "archetypeId": "raps_gold_ebene"
     },
     {
       "coord": {
         "q": 16,
         "r": 26
       },
-      "biome": "sunflowerMeadow",
+      "biome": "goldenWheat",
       "elevation": "l1Lowland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0.22,
+      "heightOffset": 0.2,
       "rotationDegrees": 300,
       "archetypeId": null
     },
@@ -23614,12 +23614,12 @@
         "q": 17,
         "r": 26
       },
-      "biome": "sunflowerMeadow",
+      "biome": "goldenWheat",
       "elevation": "l1Lowland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0.22,
+      "heightOffset": 0.2,
       "rotationDegrees": 0,
       "archetypeId": null
     },
@@ -23628,12 +23628,12 @@
         "q": 18,
         "r": 26
       },
-      "biome": "sunflowerMeadow",
+      "biome": "goldenWheat",
       "elevation": "l1Lowland",
-      "resource": "none",
+      "resource": "wildWheat",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0.22,
+      "heightOffset": 0.2,
       "rotationDegrees": 240,
       "archetypeId": null
     },
@@ -23642,26 +23642,26 @@
         "q": 19,
         "r": 26
       },
-      "biome": "sunflowerMeadow",
+      "biome": "goldenWheat",
       "elevation": "l1Lowland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0.22,
+      "heightOffset": 0.2,
       "rotationDegrees": 60,
-      "archetypeId": "honig_wildbienen_wiese"
+      "archetypeId": "raps_gold_ebene"
     },
     {
       "coord": {
         "q": 20,
         "r": 26
       },
-      "biome": "sunflowerMeadow",
+      "biome": "goldenWheat",
       "elevation": "l1Lowland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0.22,
+      "heightOffset": 0.2,
       "rotationDegrees": 300,
       "archetypeId": null
     },
@@ -23670,7 +23670,7 @@
         "q": 21,
         "r": 26
       },
-      "biome": "wildflowerMeadow",
+      "biome": "goldenWheat",
       "elevation": "l1Lowland",
       "resource": "none",
       "hasRiver": false,
@@ -23684,28 +23684,28 @@
         "q": 22,
         "r": 26
       },
-      "biome": "wildflowerMeadow",
+      "biome": "sunflowerMeadow",
       "elevation": "l1Lowland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0.2,
+      "heightOffset": 0.22,
       "rotationDegrees": 180,
-      "archetypeId": "roter_klatschmohn_hang"
+      "archetypeId": "honig_wildbienen_wiese"
     },
     {
       "coord": {
         "q": 23,
         "r": 26
       },
-      "biome": "wildflowerMeadow",
+      "biome": "sunflowerMeadow",
       "elevation": "l1Lowland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0.2,
+      "heightOffset": 0.22,
       "rotationDegrees": 240,
-      "archetypeId": "kamillen_sommerwiese"
+      "archetypeId": "honig_wildbienen_wiese"
     },
     {
       "coord": {
@@ -23759,7 +23759,7 @@
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0.2,
+      "heightOffset": 0.22,
       "rotationDegrees": 120,
       "archetypeId": null
     },
@@ -23796,12 +23796,12 @@
         "q": 30,
         "r": 26
       },
-      "biome": "wildflowerMeadow",
+      "biome": "crimsonMapleGrove",
       "elevation": "l1Lowland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0.22,
+      "heightOffset": 0.36,
       "rotationDegrees": 60,
       "archetypeId": null
     },
@@ -23810,12 +23810,12 @@
         "q": 31,
         "r": 26
       },
-      "biome": "wildflowerMeadow",
+      "biome": "crimsonMapleGrove",
       "elevation": "l1Lowland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0.22,
+      "heightOffset": 0.36,
       "rotationDegrees": 180,
       "archetypeId": null
     },
@@ -23824,14 +23824,14 @@
         "q": 32,
         "r": 26
       },
-      "biome": "oakForest",
+      "biome": "crimsonMapleGrove",
       "elevation": "l1Lowland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
       "heightOffset": 0.36,
       "rotationDegrees": 0,
-      "archetypeId": "buchen_dom_lichtung"
+      "archetypeId": "scharlach_ahorn_tal"
     },
     {
       "coord": {
@@ -23908,12 +23908,12 @@
         "q": 38,
         "r": 26
       },
-      "biome": "oakForest",
+      "biome": "cherryBlossomGrove",
       "elevation": "l1Lowland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0.36,
+      "heightOffset": 0.38,
       "rotationDegrees": 300,
       "archetypeId": null
     },
@@ -24384,12 +24384,12 @@
         "q": 8,
         "r": 27
       },
-      "biome": "sunflowerMeadow",
+      "biome": "goldenWheat",
       "elevation": "l1Lowland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0.22,
+      "heightOffset": 0.2,
       "rotationDegrees": 300,
       "archetypeId": null
     },
@@ -24398,12 +24398,12 @@
         "q": 9,
         "r": 27
       },
-      "biome": "sunflowerMeadow",
+      "biome": "goldenWheat",
       "elevation": "l1Lowland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0.22,
+      "heightOffset": 0.2,
       "rotationDegrees": 0,
       "archetypeId": null
     },
@@ -24412,54 +24412,54 @@
         "q": 10,
         "r": 27
       },
-      "biome": "sunflowerMeadow",
+      "biome": "goldenWheat",
       "elevation": "l1Lowland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0.22,
+      "heightOffset": 0.2,
       "rotationDegrees": 60,
-      "archetypeId": "honig_wildbienen_wiese"
+      "archetypeId": "raps_gold_ebene"
     },
     {
       "coord": {
         "q": 11,
         "r": 27
       },
-      "biome": "sunflowerMeadow",
+      "biome": "goldenWheat",
       "elevation": "l1Lowland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0.22,
+      "heightOffset": 0.2,
       "rotationDegrees": 120,
-      "archetypeId": "honig_wildbienen_wiese"
+      "archetypeId": "raps_gold_ebene"
     },
     {
       "coord": {
         "q": 12,
         "r": 27
       },
-      "biome": "sunflowerMeadow",
+      "biome": "goldenWheat",
       "elevation": "l1Lowland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0.22,
+      "heightOffset": 0.2,
       "rotationDegrees": 240,
-      "archetypeId": "honig_wildbienen_wiese"
+      "archetypeId": "raps_gold_ebene"
     },
     {
       "coord": {
         "q": 13,
         "r": 27
       },
-      "biome": "sunflowerMeadow",
+      "biome": "goldenWheat",
       "elevation": "l1Lowland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0.22,
+      "heightOffset": 0.2,
       "rotationDegrees": 240,
       "archetypeId": null
     },
@@ -24468,26 +24468,26 @@
         "q": 14,
         "r": 27
       },
-      "biome": "sunflowerMeadow",
+      "biome": "goldenWheat",
       "elevation": "l1Lowland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0.22,
+      "heightOffset": 0.2,
       "rotationDegrees": 300,
-      "archetypeId": "honig_wildbienen_wiese"
+      "archetypeId": "raps_gold_ebene"
     },
     {
       "coord": {
         "q": 15,
         "r": 27
       },
-      "biome": "sunflowerMeadow",
+      "biome": "goldenWheat",
       "elevation": "l1Lowland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0.22,
+      "heightOffset": 0.2,
       "rotationDegrees": 0,
       "archetypeId": null
     },
@@ -24496,12 +24496,12 @@
         "q": 16,
         "r": 27
       },
-      "biome": "sunflowerMeadow",
+      "biome": "goldenWheat",
       "elevation": "l1Lowland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0.22,
+      "heightOffset": 0.2,
       "rotationDegrees": 300,
       "archetypeId": null
     },
@@ -24510,12 +24510,12 @@
         "q": 17,
         "r": 27
       },
-      "biome": "sunflowerMeadow",
+      "biome": "goldenWheat",
       "elevation": "l1Lowland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0.22,
+      "heightOffset": 0.2,
       "rotationDegrees": 180,
       "archetypeId": null
     },
@@ -24524,12 +24524,12 @@
         "q": 18,
         "r": 27
       },
-      "biome": "sunflowerMeadow",
+      "biome": "goldenWheat",
       "elevation": "l1Lowland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0.22,
+      "heightOffset": 0.2,
       "rotationDegrees": 120,
       "archetypeId": null
     },
@@ -24538,12 +24538,12 @@
         "q": 19,
         "r": 27
       },
-      "biome": "sunflowerMeadow",
+      "biome": "goldenWheat",
       "elevation": "l1Lowland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0.22,
+      "heightOffset": 0.2,
       "rotationDegrees": 60,
       "archetypeId": null
     },
@@ -24552,35 +24552,35 @@
         "q": 20,
         "r": 27
       },
-      "biome": "sunflowerMeadow",
+      "biome": "goldenWheat",
       "elevation": "l1Lowland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0.22,
+      "heightOffset": 0.2,
       "rotationDegrees": 60,
-      "archetypeId": "honig_wildbienen_wiese"
+      "archetypeId": "raps_gold_ebene"
     },
     {
       "coord": {
         "q": 21,
         "r": 27
       },
-      "biome": "wildflowerMeadow",
+      "biome": "goldenWheat",
       "elevation": "l1Lowland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
       "heightOffset": 0.2,
       "rotationDegrees": 180,
-      "archetypeId": "kamillen_sommerwiese"
+      "archetypeId": "raps_gold_ebene"
     },
     {
       "coord": {
         "q": 22,
         "r": 27
       },
-      "biome": "wildflowerMeadow",
+      "biome": "goldenWheat",
       "elevation": "l1Lowland",
       "resource": "none",
       "hasRiver": false,
@@ -24594,12 +24594,12 @@
         "q": 23,
         "r": 27
       },
-      "biome": "wildflowerMeadow",
+      "biome": "sunflowerMeadow",
       "elevation": "l1Lowland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0.2,
+      "heightOffset": 0.22,
       "rotationDegrees": 120,
       "archetypeId": null
     },
@@ -24650,12 +24650,12 @@
         "q": 27,
         "r": 27
       },
-      "biome": "wildflowerMeadow",
+      "biome": "oakForest",
       "elevation": "l1Lowland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0.2,
+      "heightOffset": 0.36,
       "rotationDegrees": 0,
       "archetypeId": null
     },
@@ -24664,35 +24664,35 @@
         "q": 28,
         "r": 27
       },
-      "biome": "wildflowerMeadow",
+      "biome": "oakForest",
       "elevation": "l1Lowland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0.22,
+      "heightOffset": 0.36,
       "rotationDegrees": 120,
-      "archetypeId": "kamillen_sommerwiese"
+      "archetypeId": "buchen_dom_lichtung"
     },
     {
       "coord": {
         "q": 29,
         "r": 27
       },
-      "biome": "wildflowerMeadow",
+      "biome": "crimsonMapleGrove",
       "elevation": "l1Lowland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0.22,
+      "heightOffset": 0.36,
       "rotationDegrees": 300,
-      "archetypeId": "kamillen_sommerwiese"
+      "archetypeId": "scharlach_ahorn_tal"
     },
     {
       "coord": {
         "q": 30,
         "r": 27
       },
-      "biome": "oakForest",
+      "biome": "crimsonMapleGrove",
       "elevation": "l1Lowland",
       "resource": "none",
       "hasRiver": false,
@@ -24706,7 +24706,7 @@
         "q": 31,
         "r": 27
       },
-      "biome": "oakForest",
+      "biome": "crimsonMapleGrove",
       "elevation": "l1Lowland",
       "resource": "none",
       "hasRiver": false,
@@ -24720,7 +24720,7 @@
         "q": 32,
         "r": 27
       },
-      "biome": "oakForest",
+      "biome": "crimsonMapleGrove",
       "elevation": "l1Lowland",
       "resource": "none",
       "hasRiver": false,
@@ -24790,28 +24790,28 @@
         "q": 37,
         "r": 27
       },
-      "biome": "oakForest",
+      "biome": "cherryBlossomGrove",
       "elevation": "l1Lowland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0.36,
+      "heightOffset": 0.38,
       "rotationDegrees": 0,
-      "archetypeId": "buchen_dom_lichtung"
+      "archetypeId": "magnolien_fruehlingshain"
     },
     {
       "coord": {
         "q": 38,
         "r": 27
       },
-      "biome": "oakForest",
+      "biome": "cherryBlossomGrove",
       "elevation": "l1Lowland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0.36,
+      "heightOffset": 0.38,
       "rotationDegrees": 180,
-      "archetypeId": "moos_farn_urwald"
+      "archetypeId": "magnolien_fruehlingshain"
     },
     {
       "coord": {
@@ -24916,12 +24916,12 @@
         "q": 46,
         "r": 27
       },
-      "biome": "oakForest",
+      "biome": "cherryBlossomGrove",
       "elevation": "l1Lowland",
       "resource": "none",
       "hasRiver": true,
       "humanStructureCount": 0,
-      "heightOffset": 0.36,
+      "heightOffset": 0.38,
       "rotationDegrees": 60,
       "archetypeId": null
     },
@@ -25266,40 +25266,40 @@
         "q": 7,
         "r": 28
       },
-      "biome": "wildflowerMeadow",
+      "biome": "goldenWheat",
       "elevation": "l1Lowland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
       "heightOffset": 0.2,
       "rotationDegrees": 240,
-      "archetypeId": "roter_klatschmohn_hang"
+      "archetypeId": "raps_gold_ebene"
     },
     {
       "coord": {
         "q": 8,
         "r": 28
       },
-      "biome": "sunflowerMeadow",
+      "biome": "goldenWheat",
       "elevation": "l1Lowland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0.22,
+      "heightOffset": 0.2,
       "rotationDegrees": 240,
-      "archetypeId": "honig_wildbienen_wiese"
+      "archetypeId": "raps_gold_ebene"
     },
     {
       "coord": {
         "q": 9,
         "r": 28
       },
-      "biome": "sunflowerMeadow",
+      "biome": "goldenWheat",
       "elevation": "l1Lowland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0.22,
+      "heightOffset": 0.2,
       "rotationDegrees": 120,
       "archetypeId": null
     },
@@ -25308,12 +25308,12 @@
         "q": 10,
         "r": 28
       },
-      "biome": "sunflowerMeadow",
+      "biome": "goldenWheat",
       "elevation": "l1Lowland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0.22,
+      "heightOffset": 0.2,
       "rotationDegrees": 120,
       "archetypeId": null
     },
@@ -25322,12 +25322,12 @@
         "q": 11,
         "r": 28
       },
-      "biome": "sunflowerMeadow",
+      "biome": "goldenWheat",
       "elevation": "l1Lowland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0.22,
+      "heightOffset": 0.2,
       "rotationDegrees": 180,
       "archetypeId": null
     },
@@ -25350,12 +25350,12 @@
         "q": 13,
         "r": 28
       },
-      "biome": "sunflowerMeadow",
+      "biome": "goldenWheat",
       "elevation": "l1Lowland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0.22,
+      "heightOffset": 0.2,
       "rotationDegrees": 300,
       "archetypeId": null
     },
@@ -25364,12 +25364,12 @@
         "q": 14,
         "r": 28
       },
-      "biome": "sunflowerMeadow",
+      "biome": "goldenWheat",
       "elevation": "l1Lowland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0.22,
+      "heightOffset": 0.2,
       "rotationDegrees": 120,
       "archetypeId": null
     },
@@ -25378,26 +25378,26 @@
         "q": 15,
         "r": 28
       },
-      "biome": "sunflowerMeadow",
+      "biome": "goldenWheat",
       "elevation": "l1Lowland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0.22,
+      "heightOffset": 0.2,
       "rotationDegrees": 300,
-      "archetypeId": "honig_wildbienen_wiese"
+      "archetypeId": "raps_gold_ebene"
     },
     {
       "coord": {
         "q": 16,
         "r": 28
       },
-      "biome": "sunflowerMeadow",
+      "biome": "goldenWheat",
       "elevation": "l1Lowland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0.22,
+      "heightOffset": 0.2,
       "rotationDegrees": 180,
       "archetypeId": null
     },
@@ -25406,12 +25406,12 @@
         "q": 17,
         "r": 28
       },
-      "biome": "sunflowerMeadow",
+      "biome": "goldenWheat",
       "elevation": "l1Lowland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0.22,
+      "heightOffset": 0.2,
       "rotationDegrees": 60,
       "archetypeId": null
     },
@@ -25420,26 +25420,26 @@
         "q": 18,
         "r": 28
       },
-      "biome": "sunflowerMeadow",
+      "biome": "goldenWheat",
       "elevation": "l1Lowland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0.22,
+      "heightOffset": 0.2,
       "rotationDegrees": 60,
-      "archetypeId": "honig_wildbienen_wiese"
+      "archetypeId": "raps_gold_ebene"
     },
     {
       "coord": {
         "q": 19,
         "r": 28
       },
-      "biome": "sunflowerMeadow",
+      "biome": "goldenWheat",
       "elevation": "l1Lowland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0.22,
+      "heightOffset": 0.2,
       "rotationDegrees": 240,
       "archetypeId": null
     },
@@ -25448,21 +25448,21 @@
         "q": 20,
         "r": 28
       },
-      "biome": "sunflowerMeadow",
+      "biome": "goldenWheat",
       "elevation": "l1Lowland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0.22,
+      "heightOffset": 0.2,
       "rotationDegrees": 120,
-      "archetypeId": "honig_wildbienen_wiese"
+      "archetypeId": "raps_gold_ebene"
     },
     {
       "coord": {
         "q": 21,
         "r": 28
       },
-      "biome": "wildflowerMeadow",
+      "biome": "goldenWheat",
       "elevation": "l1Lowland",
       "resource": "none",
       "hasRiver": false,
@@ -25476,26 +25476,26 @@
         "q": 22,
         "r": 28
       },
-      "biome": "wildflowerMeadow",
+      "biome": "goldenWheat",
       "elevation": "l1Lowland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
       "heightOffset": 0.2,
       "rotationDegrees": 300,
-      "archetypeId": "roter_klatschmohn_hang"
+      "archetypeId": "raps_gold_ebene"
     },
     {
       "coord": {
         "q": 23,
         "r": 28
       },
-      "biome": "wildflowerMeadow",
+      "biome": "sunflowerMeadow",
       "elevation": "l1Lowland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0.2,
+      "heightOffset": 0.22,
       "rotationDegrees": 180,
       "archetypeId": null
     },
@@ -25546,14 +25546,14 @@
         "q": 27,
         "r": 28
       },
-      "biome": "wildflowerMeadow",
+      "biome": "oakForest",
       "elevation": "l1Lowland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0.2,
+      "heightOffset": 0.36,
       "rotationDegrees": 0,
-      "archetypeId": "kamillen_sommerwiese"
+      "archetypeId": "buchen_dom_lichtung"
     },
     {
       "coord": {
@@ -25574,49 +25574,49 @@
         "q": 29,
         "r": 28
       },
-      "biome": "oakForest",
+      "biome": "crimsonMapleGrove",
       "elevation": "l1Lowland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
       "heightOffset": 0.36,
       "rotationDegrees": 60,
-      "archetypeId": "moos_farn_urwald"
+      "archetypeId": "scharlach_ahorn_tal"
     },
     {
       "coord": {
         "q": 30,
         "r": 28
       },
-      "biome": "oakForest",
+      "biome": "crimsonMapleGrove",
       "elevation": "l1Lowland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
       "heightOffset": 0.36,
       "rotationDegrees": 120,
-      "archetypeId": "buchen_dom_lichtung"
+      "archetypeId": "scharlach_ahorn_tal"
     },
     {
       "coord": {
         "q": 31,
         "r": 28
       },
-      "biome": "oakForest",
+      "biome": "crimsonMapleGrove",
       "elevation": "l1Lowland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
       "heightOffset": 0.36,
       "rotationDegrees": 240,
-      "archetypeId": "buchen_dom_lichtung"
+      "archetypeId": "scharlach_ahorn_tal"
     },
     {
       "coord": {
         "q": 32,
         "r": 28
       },
-      "biome": "oakForest",
+      "biome": "crimsonMapleGrove",
       "elevation": "l1Lowland",
       "resource": "none",
       "hasRiver": false,
@@ -25686,12 +25686,12 @@
         "q": 37,
         "r": 28
       },
-      "biome": "oakForest",
+      "biome": "cherryBlossomGrove",
       "elevation": "l1Lowland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0.36,
+      "heightOffset": 0.38,
       "rotationDegrees": 180,
       "archetypeId": null
     },
@@ -25700,12 +25700,12 @@
         "q": 38,
         "r": 28
       },
-      "biome": "oakForest",
+      "biome": "cherryBlossomGrove",
       "elevation": "l1Lowland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0.36,
+      "heightOffset": 0.38,
       "rotationDegrees": 240,
       "archetypeId": null
     },
@@ -26148,21 +26148,21 @@
         "q": 6,
         "r": 29
       },
-      "biome": "wildflowerMeadow",
+      "biome": "goldenWheat",
       "elevation": "l1Lowland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
       "heightOffset": 0.2,
       "rotationDegrees": 240,
-      "archetypeId": "roter_klatschmohn_hang"
+      "archetypeId": "raps_gold_ebene"
     },
     {
       "coord": {
         "q": 7,
         "r": 29
       },
-      "biome": "wildflowerMeadow",
+      "biome": "goldenWheat",
       "elevation": "l1Lowland",
       "resource": "none",
       "hasRiver": false,
@@ -26176,26 +26176,26 @@
         "q": 8,
         "r": 29
       },
-      "biome": "sunflowerMeadow",
+      "biome": "goldenWheat",
       "elevation": "l1Lowland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0.22,
+      "heightOffset": 0.2,
       "rotationDegrees": 180,
-      "archetypeId": "honig_wildbienen_wiese"
+      "archetypeId": "raps_gold_ebene"
     },
     {
       "coord": {
         "q": 9,
         "r": 29
       },
-      "biome": "sunflowerMeadow",
+      "biome": "goldenWheat",
       "elevation": "l1Lowland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0.22,
+      "heightOffset": 0.2,
       "rotationDegrees": 240,
       "archetypeId": null
     },
@@ -26204,26 +26204,26 @@
         "q": 10,
         "r": 29
       },
-      "biome": "sunflowerMeadow",
+      "biome": "goldenWheat",
       "elevation": "l1Lowland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0.22,
+      "heightOffset": 0.2,
       "rotationDegrees": 60,
-      "archetypeId": "honig_wildbienen_wiese"
+      "archetypeId": "raps_gold_ebene"
     },
     {
       "coord": {
         "q": 11,
         "r": 29
       },
-      "biome": "sunflowerMeadow",
+      "biome": "goldenWheat",
       "elevation": "l1Lowland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0.22,
+      "heightOffset": 0.2,
       "rotationDegrees": 0,
       "archetypeId": null
     },
@@ -26232,12 +26232,12 @@
         "q": 12,
         "r": 29
       },
-      "biome": "sunflowerMeadow",
+      "biome": "goldenWheat",
       "elevation": "l1Lowland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0.22,
+      "heightOffset": 0.2,
       "rotationDegrees": 60,
       "archetypeId": null
     },
@@ -26246,14 +26246,14 @@
         "q": 13,
         "r": 29
       },
-      "biome": "sunflowerMeadow",
+      "biome": "goldenWheat",
       "elevation": "l1Lowland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0.22,
+      "heightOffset": 0.2,
       "rotationDegrees": 120,
-      "archetypeId": "honig_wildbienen_wiese"
+      "archetypeId": "raps_gold_ebene"
     },
     {
       "coord": {
@@ -26274,12 +26274,12 @@
         "q": 15,
         "r": 29
       },
-      "biome": "sunflowerMeadow",
+      "biome": "goldenWheat",
       "elevation": "l1Lowland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0.22,
+      "heightOffset": 0.2,
       "rotationDegrees": 60,
       "archetypeId": null
     },
@@ -26288,28 +26288,28 @@
         "q": 16,
         "r": 29
       },
-      "biome": "sunflowerMeadow",
+      "biome": "goldenWheat",
       "elevation": "l1Lowland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0.22,
+      "heightOffset": 0.2,
       "rotationDegrees": 120,
-      "archetypeId": "honig_wildbienen_wiese"
+      "archetypeId": "raps_gold_ebene"
     },
     {
       "coord": {
         "q": 17,
         "r": 29
       },
-      "biome": "sunflowerMeadow",
+      "biome": "goldenWheat",
       "elevation": "l1Lowland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0.22,
+      "heightOffset": 0.2,
       "rotationDegrees": 300,
-      "archetypeId": "honig_wildbienen_wiese"
+      "archetypeId": "raps_gold_ebene"
     },
     {
       "coord": {
@@ -26330,35 +26330,35 @@
         "q": 19,
         "r": 29
       },
-      "biome": "sunflowerMeadow",
+      "biome": "goldenWheat",
       "elevation": "l1Lowland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0.22,
+      "heightOffset": 0.2,
       "rotationDegrees": 120,
-      "archetypeId": "honig_wildbienen_wiese"
+      "archetypeId": "raps_gold_ebene"
     },
     {
       "coord": {
         "q": 20,
         "r": 29
       },
-      "biome": "sunflowerMeadow",
+      "biome": "goldenWheat",
       "elevation": "l1Lowland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0.22,
+      "heightOffset": 0.2,
       "rotationDegrees": 180,
-      "archetypeId": "honig_wildbienen_wiese"
+      "archetypeId": "raps_gold_ebene"
     },
     {
       "coord": {
         "q": 21,
         "r": 29
       },
-      "biome": "wildflowerMeadow",
+      "biome": "goldenWheat",
       "elevation": "l1Lowland",
       "resource": "none",
       "hasRiver": false,
@@ -26372,12 +26372,12 @@
         "q": 22,
         "r": 29
       },
-      "biome": "wildflowerMeadow",
+      "biome": "sunflowerMeadow",
       "elevation": "l1Lowland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0.2,
+      "heightOffset": 0.22,
       "rotationDegrees": 0,
       "archetypeId": null
     },
@@ -26386,12 +26386,12 @@
         "q": 23,
         "r": 29
       },
-      "biome": "wildflowerMeadow",
+      "biome": "sunflowerMeadow",
       "elevation": "l1Lowland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0.2,
+      "heightOffset": 0.22,
       "rotationDegrees": 60,
       "archetypeId": null
     },
@@ -26442,12 +26442,12 @@
         "q": 27,
         "r": 29
       },
-      "biome": "wildflowerMeadow",
+      "biome": "oakForest",
       "elevation": "l1Lowland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0.2,
+      "heightOffset": 0.36,
       "rotationDegrees": 60,
       "archetypeId": null
     },
@@ -26470,7 +26470,7 @@
         "q": 29,
         "r": 29
       },
-      "biome": "oakForest",
+      "biome": "crimsonMapleGrove",
       "elevation": "l1Lowland",
       "resource": "none",
       "hasRiver": false,
@@ -26484,21 +26484,21 @@
         "q": 30,
         "r": 29
       },
-      "biome": "oakForest",
+      "biome": "crimsonMapleGrove",
       "elevation": "l1Lowland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
       "heightOffset": 0.36,
       "rotationDegrees": 0,
-      "archetypeId": "moos_farn_urwald"
+      "archetypeId": "scharlach_ahorn_tal"
     },
     {
       "coord": {
         "q": 31,
         "r": 29
       },
-      "biome": "oakForest",
+      "biome": "crimsonMapleGrove",
       "elevation": "l1Lowland",
       "resource": "none",
       "hasRiver": false,
@@ -26582,12 +26582,12 @@
         "q": 37,
         "r": 29
       },
-      "biome": "oakForest",
+      "biome": "cherryBlossomGrove",
       "elevation": "l1Lowland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0.36,
+      "heightOffset": 0.38,
       "rotationDegrees": 180,
       "archetypeId": null
     },
@@ -26596,12 +26596,12 @@
         "q": 38,
         "r": 29
       },
-      "biome": "oakForest",
+      "biome": "cherryBlossomGrove",
       "elevation": "l1Lowland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0.36,
+      "heightOffset": 0.38,
       "rotationDegrees": 240,
       "archetypeId": null
     },
@@ -27030,35 +27030,35 @@
         "q": 5,
         "r": 30
       },
-      "biome": "wildflowerMeadow",
+      "biome": "sunflowerMeadow",
       "elevation": "l1Lowland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0.2,
+      "heightOffset": 0.22,
       "rotationDegrees": 60,
-      "archetypeId": "roter_klatschmohn_hang"
+      "archetypeId": "honig_wildbienen_wiese"
     },
     {
       "coord": {
         "q": 6,
         "r": 30
       },
-      "biome": "wildflowerMeadow",
+      "biome": "goldenWheat",
       "elevation": "l1Lowland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
       "heightOffset": 0.2,
       "rotationDegrees": 60,
-      "archetypeId": "roter_klatschmohn_hang"
+      "archetypeId": "raps_gold_ebene"
     },
     {
       "coord": {
         "q": 7,
         "r": 30
       },
-      "biome": "wildflowerMeadow",
+      "biome": "goldenWheat",
       "elevation": "l1Lowland",
       "resource": "none",
       "hasRiver": false,
@@ -27072,12 +27072,12 @@
         "q": 8,
         "r": 30
       },
-      "biome": "sunflowerMeadow",
+      "biome": "goldenWheat",
       "elevation": "l1Lowland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0.22,
+      "heightOffset": 0.2,
       "rotationDegrees": 60,
       "archetypeId": null
     },
@@ -27086,12 +27086,12 @@
         "q": 9,
         "r": 30
       },
-      "biome": "sunflowerMeadow",
+      "biome": "goldenWheat",
       "elevation": "l1Lowland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0.22,
+      "heightOffset": 0.2,
       "rotationDegrees": 240,
       "archetypeId": null
     },
@@ -27100,12 +27100,12 @@
         "q": 10,
         "r": 30
       },
-      "biome": "sunflowerMeadow",
+      "biome": "goldenWheat",
       "elevation": "l1Lowland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0.22,
+      "heightOffset": 0.2,
       "rotationDegrees": 300,
       "archetypeId": null
     },
@@ -27114,12 +27114,12 @@
         "q": 11,
         "r": 30
       },
-      "biome": "sunflowerMeadow",
+      "biome": "goldenWheat",
       "elevation": "l1Lowland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0.22,
+      "heightOffset": 0.2,
       "rotationDegrees": 300,
       "archetypeId": null
     },
@@ -27128,54 +27128,54 @@
         "q": 12,
         "r": 30
       },
-      "biome": "sunflowerMeadow",
+      "biome": "goldenWheat",
       "elevation": "l1Lowland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0.22,
+      "heightOffset": 0.2,
       "rotationDegrees": 300,
-      "archetypeId": "honig_wildbienen_wiese"
+      "archetypeId": "raps_gold_ebene"
     },
     {
       "coord": {
         "q": 13,
         "r": 30
       },
-      "biome": "sunflowerMeadow",
+      "biome": "goldenWheat",
       "elevation": "l1Lowland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0.22,
+      "heightOffset": 0.2,
       "rotationDegrees": 0,
-      "archetypeId": "honig_wildbienen_wiese"
+      "archetypeId": "raps_gold_ebene"
     },
     {
       "coord": {
         "q": 14,
         "r": 30
       },
-      "biome": "sunflowerMeadow",
+      "biome": "goldenWheat",
       "elevation": "l1Lowland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0.22,
+      "heightOffset": 0.2,
       "rotationDegrees": 240,
-      "archetypeId": "honig_wildbienen_wiese"
+      "archetypeId": "raps_gold_ebene"
     },
     {
       "coord": {
         "q": 15,
         "r": 30
       },
-      "biome": "sunflowerMeadow",
+      "biome": "goldenWheat",
       "elevation": "l1Lowland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0.22,
+      "heightOffset": 0.2,
       "rotationDegrees": 0,
       "archetypeId": null
     },
@@ -27184,12 +27184,12 @@
         "q": 16,
         "r": 30
       },
-      "biome": "sunflowerMeadow",
+      "biome": "goldenWheat",
       "elevation": "l1Lowland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0.22,
+      "heightOffset": 0.2,
       "rotationDegrees": 60,
       "archetypeId": null
     },
@@ -27212,12 +27212,12 @@
         "q": 18,
         "r": 30
       },
-      "biome": "sunflowerMeadow",
+      "biome": "goldenWheat",
       "elevation": "l1Lowland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0.22,
+      "heightOffset": 0.2,
       "rotationDegrees": 300,
       "archetypeId": null
     },
@@ -27226,12 +27226,12 @@
         "q": 19,
         "r": 30
       },
-      "biome": "sunflowerMeadow",
+      "biome": "goldenWheat",
       "elevation": "l1Lowland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0.22,
+      "heightOffset": 0.2,
       "rotationDegrees": 300,
       "archetypeId": null
     },
@@ -27254,7 +27254,7 @@
         "q": 21,
         "r": 30
       },
-      "biome": "wildflowerMeadow",
+      "biome": "goldenWheat",
       "elevation": "l1Lowland",
       "resource": "none",
       "hasRiver": false,
@@ -27268,12 +27268,12 @@
         "q": 22,
         "r": 30
       },
-      "biome": "wildflowerMeadow",
+      "biome": "sunflowerMeadow",
       "elevation": "l1Lowland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0.2,
+      "heightOffset": 0.22,
       "rotationDegrees": 120,
       "archetypeId": null
     },
@@ -27282,14 +27282,14 @@
         "q": 23,
         "r": 30
       },
-      "biome": "wildflowerMeadow",
+      "biome": "sunflowerMeadow",
       "elevation": "l1Lowland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0.2,
+      "heightOffset": 0.22,
       "rotationDegrees": 120,
-      "archetypeId": "kamillen_sommerwiese"
+      "archetypeId": "honig_wildbienen_wiese"
     },
     {
       "coord": {
@@ -27338,12 +27338,12 @@
         "q": 27,
         "r": 30
       },
-      "biome": "wildflowerMeadow",
+      "biome": "oakForest",
       "elevation": "l1Lowland",
       "resource": "none",
       "hasRiver": true,
       "humanStructureCount": 0,
-      "heightOffset": 0.2,
+      "heightOffset": 0.36,
       "rotationDegrees": 300,
       "archetypeId": null
     },
@@ -27352,12 +27352,12 @@
         "q": 28,
         "r": 30
       },
-      "biome": "wildflowerMeadow",
+      "biome": "oakForest",
       "elevation": "l1Lowland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0.22,
+      "heightOffset": 0.36,
       "rotationDegrees": 120,
       "archetypeId": null
     },
@@ -27366,12 +27366,12 @@
         "q": 29,
         "r": 30
       },
-      "biome": "wildflowerMeadow",
+      "biome": "oakForest",
       "elevation": "l1Lowland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0.22,
+      "heightOffset": 0.36,
       "rotationDegrees": 120,
       "archetypeId": null
     },
@@ -27380,54 +27380,54 @@
         "q": 30,
         "r": 30
       },
-      "biome": "wildflowerMeadow",
+      "biome": "oakForest",
       "elevation": "l1Lowland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0.22,
+      "heightOffset": 0.36,
       "rotationDegrees": 0,
-      "archetypeId": "roter_klatschmohn_hang"
+      "archetypeId": "moos_farn_urwald"
     },
     {
       "coord": {
         "q": 31,
         "r": 30
       },
-      "biome": "wildflowerMeadow",
+      "biome": "oakForest",
       "elevation": "l1Lowland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0.22,
+      "heightOffset": 0.36,
       "rotationDegrees": 300,
-      "archetypeId": "kamillen_sommerwiese"
+      "archetypeId": "buchen_dom_lichtung"
     },
     {
       "coord": {
         "q": 32,
         "r": 30
       },
-      "biome": "wildflowerMeadow",
+      "biome": "oakForest",
       "elevation": "l1Lowland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0.22,
+      "heightOffset": 0.36,
       "rotationDegrees": 120,
-      "archetypeId": "roter_klatschmohn_hang"
+      "archetypeId": "moos_farn_urwald"
     },
     {
       "coord": {
         "q": 33,
         "r": 30
       },
-      "biome": "wildflowerMeadow",
+      "biome": "oakForest",
       "elevation": "l1Lowland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0.22,
+      "heightOffset": 0.36,
       "rotationDegrees": 120,
       "archetypeId": null
     },
@@ -27478,12 +27478,12 @@
         "q": 37,
         "r": 30
       },
-      "biome": "oakForest",
+      "biome": "cherryBlossomGrove",
       "elevation": "l1Lowland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0.36,
+      "heightOffset": 0.38,
       "rotationDegrees": 120,
       "archetypeId": null
     },
@@ -27492,14 +27492,14 @@
         "q": 38,
         "r": 30
       },
-      "biome": "oakForest",
+      "biome": "cherryBlossomGrove",
       "elevation": "l1Lowland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0.36,
+      "heightOffset": 0.38,
       "rotationDegrees": 300,
-      "archetypeId": "moos_farn_urwald"
+      "archetypeId": "magnolien_fruehlingshain"
     },
     {
       "coord": {
@@ -27926,12 +27926,12 @@
         "q": 5,
         "r": 31
       },
-      "biome": "wildflowerMeadow",
+      "biome": "mangroveDelta",
       "elevation": "l1Lowland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0.2,
+      "heightOffset": 0.14,
       "rotationDegrees": 240,
       "archetypeId": null
     },
@@ -27940,21 +27940,21 @@
         "q": 6,
         "r": 31
       },
-      "biome": "wildflowerMeadow",
+      "biome": "cottonPlains",
       "elevation": "l1Lowland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0.2,
+      "heightOffset": 0.22,
       "rotationDegrees": 0,
-      "archetypeId": "kamillen_sommerwiese"
+      "archetypeId": "flachs_blau_ebene"
     },
     {
       "coord": {
         "q": 7,
         "r": 31
       },
-      "biome": "sunflowerMeadow",
+      "biome": "cottonPlains",
       "elevation": "l1Lowland",
       "resource": "none",
       "hasRiver": false,
@@ -27968,7 +27968,7 @@
         "q": 8,
         "r": 31
       },
-      "biome": "sunflowerMeadow",
+      "biome": "cottonPlains",
       "elevation": "l1Lowland",
       "resource": "none",
       "hasRiver": false,
@@ -27982,21 +27982,21 @@
         "q": 9,
         "r": 31
       },
-      "biome": "sunflowerMeadow",
+      "biome": "cottonPlains",
       "elevation": "l1Lowland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
       "heightOffset": 0.22,
       "rotationDegrees": 60,
-      "archetypeId": "honig_wildbienen_wiese"
+      "archetypeId": "flachs_blau_ebene"
     },
     {
       "coord": {
         "q": 10,
         "r": 31
       },
-      "biome": "sunflowerMeadow",
+      "biome": "cottonPlains",
       "elevation": "l1Lowland",
       "resource": "none",
       "hasRiver": false,
@@ -28010,7 +28010,7 @@
         "q": 11,
         "r": 31
       },
-      "biome": "sunflowerMeadow",
+      "biome": "cottonPlains",
       "elevation": "l1Lowland",
       "resource": "none",
       "hasRiver": false,
@@ -28024,21 +28024,21 @@
         "q": 12,
         "r": 31
       },
-      "biome": "sunflowerMeadow",
+      "biome": "cottonPlains",
       "elevation": "l1Lowland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
       "heightOffset": 0.22,
       "rotationDegrees": 120,
-      "archetypeId": "honig_wildbienen_wiese"
+      "archetypeId": "flachs_blau_ebene"
     },
     {
       "coord": {
         "q": 13,
         "r": 31
       },
-      "biome": "sunflowerMeadow",
+      "biome": "cottonPlains",
       "elevation": "l1Lowland",
       "resource": "none",
       "hasRiver": false,
@@ -28052,21 +28052,21 @@
         "q": 14,
         "r": 31
       },
-      "biome": "sunflowerMeadow",
+      "biome": "cottonPlains",
       "elevation": "l1Lowland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
       "heightOffset": 0.22,
       "rotationDegrees": 300,
-      "archetypeId": "honig_wildbienen_wiese"
+      "archetypeId": "flachs_blau_ebene"
     },
     {
       "coord": {
         "q": 15,
         "r": 31
       },
-      "biome": "sunflowerMeadow",
+      "biome": "cottonPlains",
       "elevation": "l1Lowland",
       "resource": "none",
       "hasRiver": false,
@@ -28080,7 +28080,7 @@
         "q": 16,
         "r": 31
       },
-      "biome": "sunflowerMeadow",
+      "biome": "cottonPlains",
       "elevation": "l1Lowland",
       "resource": "none",
       "hasRiver": false,
@@ -28094,7 +28094,7 @@
         "q": 17,
         "r": 31
       },
-      "biome": "sunflowerMeadow",
+      "biome": "cottonPlains",
       "elevation": "l1Lowland",
       "resource": "none",
       "hasRiver": false,
@@ -28108,21 +28108,21 @@
         "q": 18,
         "r": 31
       },
-      "biome": "sunflowerMeadow",
+      "biome": "cottonPlains",
       "elevation": "l1Lowland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
       "heightOffset": 0.22,
       "rotationDegrees": 240,
-      "archetypeId": "honig_wildbienen_wiese"
+      "archetypeId": "flachs_blau_ebene"
     },
     {
       "coord": {
         "q": 19,
         "r": 31
       },
-      "biome": "sunflowerMeadow",
+      "biome": "cottonPlains",
       "elevation": "l1Lowland",
       "resource": "none",
       "hasRiver": false,
@@ -28136,12 +28136,12 @@
         "q": 20,
         "r": 31
       },
-      "biome": "wildflowerMeadow",
+      "biome": "cottonPlains",
       "elevation": "l1Lowland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0.2,
+      "heightOffset": 0.22,
       "rotationDegrees": 120,
       "archetypeId": null
     },
@@ -28178,12 +28178,12 @@
         "q": 23,
         "r": 31
       },
-      "biome": "goldenWheat",
+      "biome": "cottonPlains",
       "elevation": "l1Lowland",
       "resource": "none",
       "hasRiver": true,
       "humanStructureCount": 0,
-      "heightOffset": 0.2,
+      "heightOffset": 0.22,
       "rotationDegrees": 300,
       "archetypeId": null
     },
@@ -28192,12 +28192,12 @@
         "q": 24,
         "r": 31
       },
-      "biome": "wildflowerMeadow",
+      "biome": "acaciaSavanna",
       "elevation": "l1Lowland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0.2,
+      "heightOffset": 0.24,
       "rotationDegrees": 180,
       "archetypeId": null
     },
@@ -28206,12 +28206,12 @@
         "q": 25,
         "r": 31
       },
-      "biome": "wildflowerMeadow",
+      "biome": "acaciaSavanna",
       "elevation": "l1Lowland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0.2,
+      "heightOffset": 0.24,
       "rotationDegrees": 120,
       "archetypeId": null
     },
@@ -28220,54 +28220,54 @@
         "q": 26,
         "r": 31
       },
-      "biome": "wildflowerMeadow",
+      "biome": "acaciaSavanna",
       "elevation": "l1Lowland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0.2,
+      "heightOffset": 0.24,
       "rotationDegrees": 300,
-      "archetypeId": "kamillen_sommerwiese"
+      "archetypeId": "baobab_savanne"
     },
     {
       "coord": {
         "q": 27,
         "r": 31
       },
-      "biome": "wildflowerMeadow",
+      "biome": "acaciaSavanna",
       "elevation": "l1Lowland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0.2,
+      "heightOffset": 0.24,
       "rotationDegrees": 240,
-      "archetypeId": "kamillen_sommerwiese"
+      "archetypeId": "baobab_savanne"
     },
     {
       "coord": {
         "q": 28,
         "r": 31
       },
-      "biome": "wildflowerMeadow",
+      "biome": "acaciaSavanna",
       "elevation": "l1Lowland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0.22,
+      "heightOffset": 0.24,
       "rotationDegrees": 240,
-      "archetypeId": "roter_klatschmohn_hang"
+      "archetypeId": "baobab_savanne"
     },
     {
       "coord": {
         "q": 29,
         "r": 31
       },
-      "biome": "wildflowerMeadow",
+      "biome": "desertDunes",
       "elevation": "l1Lowland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0.22,
+      "heightOffset": 0.24,
       "rotationDegrees": 180,
       "archetypeId": null
     },
@@ -28276,54 +28276,54 @@
         "q": 30,
         "r": 31
       },
-      "biome": "wildflowerMeadow",
+      "biome": "desertDunes",
       "elevation": "l1Lowland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0.22,
+      "heightOffset": 0.24,
       "rotationDegrees": 300,
-      "archetypeId": "roter_klatschmohn_hang"
+      "archetypeId": "sichelduenen_meer"
     },
     {
       "coord": {
         "q": 31,
         "r": 31
       },
-      "biome": "wildflowerMeadow",
+      "biome": "desertDunes",
       "elevation": "l1Lowland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0.22,
+      "heightOffset": 0.24,
       "rotationDegrees": 0,
-      "archetypeId": "roter_klatschmohn_hang"
+      "archetypeId": "sichelduenen_meer"
     },
     {
       "coord": {
         "q": 32,
         "r": 31
       },
-      "biome": "wildflowerMeadow",
+      "biome": "desertDunes",
       "elevation": "l1Lowland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0.22,
+      "heightOffset": 0.24,
       "rotationDegrees": 300,
-      "archetypeId": "kamillen_sommerwiese"
+      "archetypeId": "sichelduenen_meer"
     },
     {
       "coord": {
         "q": 33,
         "r": 31
       },
-      "biome": "wildflowerMeadow",
+      "biome": "desertDunes",
       "elevation": "l1Lowland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0.22,
+      "heightOffset": 0.24,
       "rotationDegrees": 240,
       "archetypeId": null
     },
@@ -28332,12 +28332,12 @@
         "q": 34,
         "r": 31
       },
-      "biome": "wildflowerMeadow",
+      "biome": "desertDunes",
       "elevation": "l1Lowland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0.22,
+      "heightOffset": 0.24,
       "rotationDegrees": 120,
       "archetypeId": null
     },
@@ -28346,12 +28346,12 @@
         "q": 35,
         "r": 31
       },
-      "biome": "wildflowerMeadow",
+      "biome": "desertDunes",
       "elevation": "l1Lowland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0.22,
+      "heightOffset": 0.24,
       "rotationDegrees": 240,
       "archetypeId": null
     },
@@ -28360,12 +28360,12 @@
         "q": 36,
         "r": 31
       },
-      "biome": "oakForest",
-      "elevation": "l1Lowland",
+      "biome": "redCanyon",
+      "elevation": "l2Highland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0.36,
+      "heightOffset": 0.78,
       "rotationDegrees": 120,
       "archetypeId": null
     },
@@ -28374,28 +28374,28 @@
         "q": 37,
         "r": 31
       },
-      "biome": "oakForest",
-      "elevation": "l1Lowland",
+      "biome": "redCanyon",
+      "elevation": "l2Highland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0.36,
+      "heightOffset": 0.78,
       "rotationDegrees": 0,
-      "archetypeId": "buchen_dom_lichtung"
+      "archetypeId": "roter_sandstein_bogen"
     },
     {
       "coord": {
         "q": 38,
         "r": 31
       },
-      "biome": "oakForest",
-      "elevation": "l1Lowland",
+      "biome": "redCanyon",
+      "elevation": "l2Highland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0.36,
+      "heightOffset": 0.78,
       "rotationDegrees": 0,
-      "archetypeId": "buchen_dom_lichtung"
+      "archetypeId": "roter_sandstein_bogen"
     },
     {
       "coord": {
@@ -28827,7 +28827,7 @@
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0.12,
+      "heightOffset": 0.14,
       "rotationDegrees": 300,
       "archetypeId": "schilf_vogel_delta"
     },
@@ -29018,12 +29018,12 @@
         "q": 19,
         "r": 32
       },
-      "biome": "desertDunes",
+      "biome": "cottonPlains",
       "elevation": "l1Lowland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0.24,
+      "heightOffset": 0.22,
       "rotationDegrees": 60,
       "archetypeId": null
     },
@@ -29032,12 +29032,12 @@
         "q": 20,
         "r": 32
       },
-      "biome": "desertDunes",
+      "biome": "cottonPlains",
       "elevation": "l1Lowland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0.24,
+      "heightOffset": 0.22,
       "rotationDegrees": 60,
       "archetypeId": null
     },
@@ -29046,12 +29046,12 @@
         "q": 21,
         "r": 32
       },
-      "biome": "desertDunes",
+      "biome": "cottonPlains",
       "elevation": "l1Lowland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0.24,
+      "heightOffset": 0.22,
       "rotationDegrees": 300,
       "archetypeId": null
     },
@@ -29074,12 +29074,12 @@
         "q": 23,
         "r": 32
       },
-      "biome": "desertDunes",
+      "biome": "cottonPlains",
       "elevation": "l1Lowland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0.24,
+      "heightOffset": 0.22,
       "rotationDegrees": 180,
       "archetypeId": null
     },
@@ -29088,7 +29088,7 @@
         "q": 24,
         "r": 32
       },
-      "biome": "desertDunes",
+      "biome": "acaciaSavanna",
       "elevation": "l1Lowland",
       "resource": "none",
       "hasRiver": false,
@@ -29102,12 +29102,12 @@
         "q": 25,
         "r": 32
       },
-      "biome": "redCanyon",
-      "elevation": "l2Highland",
+      "biome": "acaciaSavanna",
+      "elevation": "l1Lowland",
       "resource": "none",
       "hasRiver": true,
       "humanStructureCount": 0,
-      "heightOffset": 0.78,
+      "heightOffset": 0.24,
       "rotationDegrees": 60,
       "archetypeId": null
     },
@@ -29116,26 +29116,26 @@
         "q": 26,
         "r": 32
       },
-      "biome": "redCanyon",
-      "elevation": "l2Highland",
+      "biome": "acaciaSavanna",
+      "elevation": "l1Lowland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0.78,
+      "heightOffset": 0.24,
       "rotationDegrees": 60,
-      "archetypeId": "roter_sandstein_bogen"
+      "archetypeId": "baobab_savanne"
     },
     {
       "coord": {
         "q": 27,
         "r": 32
       },
-      "biome": "redCanyon",
-      "elevation": "l2Highland",
+      "biome": "acaciaSavanna",
+      "elevation": "l1Lowland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0.78,
+      "heightOffset": 0.24,
       "rotationDegrees": 60,
       "archetypeId": null
     },
@@ -29144,26 +29144,26 @@
         "q": 28,
         "r": 32
       },
-      "biome": "redCanyon",
-      "elevation": "l2Highland",
+      "biome": "acaciaSavanna",
+      "elevation": "l1Lowland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0.78,
+      "heightOffset": 0.24,
       "rotationDegrees": 240,
-      "archetypeId": "roter_sandstein_bogen"
+      "archetypeId": "baobab_savanne"
     },
     {
       "coord": {
         "q": 29,
         "r": 32
       },
-      "biome": "redCanyon",
-      "elevation": "l2Highland",
+      "biome": "desertDunes",
+      "elevation": "l1Lowland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0.78,
+      "heightOffset": 0.24,
       "rotationDegrees": 300,
       "archetypeId": null
     },
@@ -29172,12 +29172,12 @@
         "q": 30,
         "r": 32
       },
-      "biome": "redCanyon",
-      "elevation": "l2Highland",
+      "biome": "desertDunes",
+      "elevation": "l1Lowland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0.78,
+      "heightOffset": 0.24,
       "rotationDegrees": 180,
       "archetypeId": null
     },
@@ -29186,26 +29186,26 @@
         "q": 31,
         "r": 32
       },
-      "biome": "redCanyon",
-      "elevation": "l2Highland",
+      "biome": "desertDunes",
+      "elevation": "l1Lowland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0.78,
+      "heightOffset": 0.24,
       "rotationDegrees": 120,
-      "archetypeId": "roter_sandstein_bogen"
+      "archetypeId": "sichelduenen_meer"
     },
     {
       "coord": {
         "q": 32,
         "r": 32
       },
-      "biome": "redCanyon",
-      "elevation": "l2Highland",
+      "biome": "desertDunes",
+      "elevation": "l1Lowland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0.78,
+      "heightOffset": 0.24,
       "rotationDegrees": 300,
       "archetypeId": null
     },
@@ -29214,12 +29214,12 @@
         "q": 33,
         "r": 32
       },
-      "biome": "redCanyon",
-      "elevation": "l2Highland",
+      "biome": "desertDunes",
+      "elevation": "l1Lowland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0.78,
+      "heightOffset": 0.24,
       "rotationDegrees": 120,
       "archetypeId": null
     },
@@ -29228,40 +29228,40 @@
         "q": 34,
         "r": 32
       },
-      "biome": "redCanyon",
-      "elevation": "l2Highland",
+      "biome": "desertDunes",
+      "elevation": "l1Lowland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0.78,
+      "heightOffset": 0.24,
       "rotationDegrees": 120,
-      "archetypeId": "roter_sandstein_bogen"
+      "archetypeId": "sichelduenen_meer"
     },
     {
       "coord": {
         "q": 35,
         "r": 32
       },
-      "biome": "redCanyon",
-      "elevation": "l2Highland",
+      "biome": "desertDunes",
+      "elevation": "l1Lowland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0.78,
+      "heightOffset": 0.24,
       "rotationDegrees": 60,
-      "archetypeId": "roter_sandstein_bogen"
+      "archetypeId": "sichelduenen_meer"
     },
     {
       "coord": {
         "q": 36,
         "r": 32
       },
-      "biome": "redCanyon",
-      "elevation": "l2Highland",
+      "biome": "desertDunes",
+      "elevation": "l1Lowland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0.78,
+      "heightOffset": 0.24,
       "rotationDegrees": 300,
       "archetypeId": null
     },
@@ -29270,26 +29270,26 @@
         "q": 37,
         "r": 32
       },
-      "biome": "acaciaSavanna",
-      "elevation": "l1Lowland",
+      "biome": "redCanyon",
+      "elevation": "l2Highland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0.24,
+      "heightOffset": 0.78,
       "rotationDegrees": 120,
-      "archetypeId": "baobab_savanne"
+      "archetypeId": "roter_sandstein_bogen"
     },
     {
       "coord": {
         "q": 38,
         "r": 32
       },
-      "biome": "acaciaSavanna",
-      "elevation": "l1Lowland",
+      "biome": "redCanyon",
+      "elevation": "l2Highland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0.24,
+      "heightOffset": 0.78,
       "rotationDegrees": 240,
       "archetypeId": null
     },
@@ -29723,7 +29723,7 @@
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0.12,
+      "heightOffset": 0.14,
       "rotationDegrees": 300,
       "archetypeId": "schilf_vogel_delta"
     },
@@ -29732,14 +29732,14 @@
         "q": 6,
         "r": 33
       },
-      "biome": "mangroveDelta",
+      "biome": "cottonPlains",
       "elevation": "l1Lowland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0.12,
+      "heightOffset": 0.22,
       "rotationDegrees": 60,
-      "archetypeId": "schilf_vogel_delta"
+      "archetypeId": "flachs_blau_ebene"
     },
     {
       "coord": {
@@ -29914,12 +29914,12 @@
         "q": 19,
         "r": 33
       },
-      "biome": "desertDunes",
+      "biome": "cottonPlains",
       "elevation": "l1Lowland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0.24,
+      "heightOffset": 0.22,
       "rotationDegrees": 240,
       "archetypeId": null
     },
@@ -29928,12 +29928,12 @@
         "q": 20,
         "r": 33
       },
-      "biome": "desertDunes",
+      "biome": "cottonPlains",
       "elevation": "l1Lowland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0.24,
+      "heightOffset": 0.22,
       "rotationDegrees": 240,
       "archetypeId": null
     },
@@ -29942,26 +29942,26 @@
         "q": 21,
         "r": 33
       },
-      "biome": "desertDunes",
+      "biome": "cottonPlains",
       "elevation": "l1Lowland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0.24,
+      "heightOffset": 0.22,
       "rotationDegrees": 180,
-      "archetypeId": "sichelduenen_meer"
+      "archetypeId": "flachs_blau_ebene"
     },
     {
       "coord": {
         "q": 22,
         "r": 33
       },
-      "biome": "desertDunes",
+      "biome": "cottonPlains",
       "elevation": "l1Lowland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0.24,
+      "heightOffset": 0.22,
       "rotationDegrees": 0,
       "archetypeId": null
     },
@@ -29970,26 +29970,26 @@
         "q": 23,
         "r": 33
       },
-      "biome": "desertDunes",
+      "biome": "cottonPlains",
       "elevation": "l1Lowland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0.24,
+      "heightOffset": 0.22,
       "rotationDegrees": 120,
-      "archetypeId": "sichelduenen_meer"
+      "archetypeId": "flachs_blau_ebene"
     },
     {
       "coord": {
         "q": 24,
         "r": 33
       },
-      "biome": "desertDunes",
+      "biome": "cottonPlains",
       "elevation": "l1Lowland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0.24,
+      "heightOffset": 0.22,
       "rotationDegrees": 0,
       "archetypeId": null
     },
@@ -29998,26 +29998,26 @@
         "q": 25,
         "r": 33
       },
-      "biome": "desertDunes",
+      "biome": "acaciaSavanna",
       "elevation": "l1Lowland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
       "heightOffset": 0.24,
       "rotationDegrees": 240,
-      "archetypeId": "sichelduenen_meer"
+      "archetypeId": "baobab_savanne"
     },
     {
       "coord": {
         "q": 26,
         "r": 33
       },
-      "biome": "redCanyon",
-      "elevation": "l2Highland",
+      "biome": "acaciaSavanna",
+      "elevation": "l1Lowland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0.78,
+      "heightOffset": 0.24,
       "rotationDegrees": 300,
       "archetypeId": null
     },
@@ -30026,40 +30026,40 @@
         "q": 27,
         "r": 33
       },
-      "biome": "redCanyon",
-      "elevation": "l2Highland",
+      "biome": "acaciaSavanna",
+      "elevation": "l1Lowland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0.78,
+      "heightOffset": 0.24,
       "rotationDegrees": 180,
-      "archetypeId": "roter_sandstein_bogen"
+      "archetypeId": "baobab_savanne"
     },
     {
       "coord": {
         "q": 28,
         "r": 33
       },
-      "biome": "redCanyon",
-      "elevation": "l2Highland",
+      "biome": "acaciaSavanna",
+      "elevation": "l1Lowland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0.78,
+      "heightOffset": 0.24,
       "rotationDegrees": 60,
-      "archetypeId": "roter_sandstein_bogen"
+      "archetypeId": "baobab_savanne"
     },
     {
       "coord": {
         "q": 29,
         "r": 33
       },
-      "biome": "redCanyon",
-      "elevation": "l2Highland",
+      "biome": "desertDunes",
+      "elevation": "l1Lowland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0.78,
+      "heightOffset": 0.24,
       "rotationDegrees": 120,
       "archetypeId": null
     },
@@ -30068,12 +30068,12 @@
         "q": 30,
         "r": 33
       },
-      "biome": "redCanyon",
-      "elevation": "l2Highland",
+      "biome": "desertDunes",
+      "elevation": "l1Lowland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0.78,
+      "heightOffset": 0.24,
       "rotationDegrees": 0,
       "archetypeId": null
     },
@@ -30082,26 +30082,26 @@
         "q": 31,
         "r": 33
       },
-      "biome": "redCanyon",
-      "elevation": "l2Highland",
+      "biome": "desertDunes",
+      "elevation": "l1Lowland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0.78,
+      "heightOffset": 0.24,
       "rotationDegrees": 0,
-      "archetypeId": "roter_sandstein_bogen"
+      "archetypeId": "sichelduenen_meer"
     },
     {
       "coord": {
         "q": 32,
         "r": 33
       },
-      "biome": "redCanyon",
-      "elevation": "l2Highland",
+      "biome": "desertDunes",
+      "elevation": "l1Lowland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0.78,
+      "heightOffset": 0.24,
       "rotationDegrees": 180,
       "archetypeId": null
     },
@@ -30110,12 +30110,12 @@
         "q": 33,
         "r": 33
       },
-      "biome": "redCanyon",
-      "elevation": "l2Highland",
+      "biome": "desertDunes",
+      "elevation": "l1Lowland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0.78,
+      "heightOffset": 0.24,
       "rotationDegrees": 120,
       "archetypeId": null
     },
@@ -30124,12 +30124,12 @@
         "q": 34,
         "r": 33
       },
-      "biome": "redCanyon",
-      "elevation": "l2Highland",
+      "biome": "desertDunes",
+      "elevation": "l1Lowland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0.78,
+      "heightOffset": 0.24,
       "rotationDegrees": 120,
       "archetypeId": null
     },
@@ -30138,12 +30138,12 @@
         "q": 35,
         "r": 33
       },
-      "biome": "redCanyon",
-      "elevation": "l2Highland",
+      "biome": "desertDunes",
+      "elevation": "l1Lowland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0.78,
+      "heightOffset": 0.24,
       "rotationDegrees": 240,
       "archetypeId": null
     },
@@ -30152,12 +30152,12 @@
         "q": 36,
         "r": 33
       },
-      "biome": "redCanyon",
-      "elevation": "l2Highland",
+      "biome": "desertDunes",
+      "elevation": "l1Lowland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0.78,
+      "heightOffset": 0.24,
       "rotationDegrees": 180,
       "archetypeId": null
     },
@@ -30166,12 +30166,12 @@
         "q": 37,
         "r": 33
       },
-      "biome": "redCanyon",
-      "elevation": "l2Highland",
+      "biome": "desertDunes",
+      "elevation": "l1Lowland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0.78,
+      "heightOffset": 0.24,
       "rotationDegrees": 300,
       "archetypeId": null
     },
@@ -30633,7 +30633,7 @@
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0.12,
+      "heightOffset": 0.14,
       "rotationDegrees": 60,
       "archetypeId": "schilf_vogel_delta"
     },
@@ -30642,14 +30642,14 @@
         "q": 7,
         "r": 34
       },
-      "biome": "mangroveDelta",
+      "biome": "cottonPlains",
       "elevation": "l1Lowland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0.12,
+      "heightOffset": 0.22,
       "rotationDegrees": 60,
-      "archetypeId": "schilf_vogel_delta"
+      "archetypeId": "flachs_blau_ebene"
     },
     {
       "coord": {
@@ -30810,12 +30810,12 @@
         "q": 19,
         "r": 34
       },
-      "biome": "desertDunes",
+      "biome": "cottonPlains",
       "elevation": "l1Lowland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0.24,
+      "heightOffset": 0.22,
       "rotationDegrees": 120,
       "archetypeId": null
     },
@@ -30824,12 +30824,12 @@
         "q": 20,
         "r": 34
       },
-      "biome": "desertDunes",
+      "biome": "cottonPlains",
       "elevation": "l1Lowland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0.24,
+      "heightOffset": 0.22,
       "rotationDegrees": 60,
       "archetypeId": null
     },
@@ -30838,26 +30838,26 @@
         "q": 21,
         "r": 34
       },
-      "biome": "desertDunes",
+      "biome": "cottonPlains",
       "elevation": "l1Lowland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0.24,
+      "heightOffset": 0.22,
       "rotationDegrees": 240,
-      "archetypeId": "sichelduenen_meer"
+      "archetypeId": "flachs_blau_ebene"
     },
     {
       "coord": {
         "q": 22,
         "r": 34
       },
-      "biome": "desertDunes",
+      "biome": "cottonPlains",
       "elevation": "l1Lowland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0.24,
+      "heightOffset": 0.22,
       "rotationDegrees": 180,
       "archetypeId": null
     },
@@ -30866,12 +30866,12 @@
         "q": 23,
         "r": 34
       },
-      "biome": "desertDunes",
+      "biome": "cottonPlains",
       "elevation": "l1Lowland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0.24,
+      "heightOffset": 0.22,
       "rotationDegrees": 240,
       "archetypeId": null
     },
@@ -30880,12 +30880,12 @@
         "q": 24,
         "r": 34
       },
-      "biome": "desertDunes",
+      "biome": "cottonPlains",
       "elevation": "l1Lowland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0.24,
+      "heightOffset": 0.22,
       "rotationDegrees": 0,
       "archetypeId": null
     },
@@ -30894,35 +30894,35 @@
         "q": 25,
         "r": 34
       },
-      "biome": "desertDunes",
+      "biome": "acaciaSavanna",
       "elevation": "l1Lowland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
       "heightOffset": 0.24,
       "rotationDegrees": 300,
-      "archetypeId": "sichelduenen_meer"
+      "archetypeId": "baobab_savanne"
     },
     {
       "coord": {
         "q": 26,
         "r": 34
       },
-      "biome": "desertDunes",
+      "biome": "acaciaSavanna",
       "elevation": "l1Lowland",
       "resource": "none",
       "hasRiver": true,
       "humanStructureCount": 0,
       "heightOffset": 0.24,
       "rotationDegrees": 120,
-      "archetypeId": "sichelduenen_meer"
+      "archetypeId": "baobab_savanne"
     },
     {
       "coord": {
         "q": 27,
         "r": 34
       },
-      "biome": "desertDunes",
+      "biome": "acaciaSavanna",
       "elevation": "l1Lowland",
       "resource": "none",
       "hasRiver": false,
@@ -30936,12 +30936,12 @@
         "q": 28,
         "r": 34
       },
-      "biome": "redCanyon",
-      "elevation": "l2Highland",
+      "biome": "acaciaSavanna",
+      "elevation": "l1Lowland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0.78,
+      "heightOffset": 0.24,
       "rotationDegrees": 300,
       "archetypeId": null
     },
@@ -30950,68 +30950,68 @@
         "q": 29,
         "r": 34
       },
-      "biome": "redCanyon",
-      "elevation": "l2Highland",
+      "biome": "desertDunes",
+      "elevation": "l1Lowland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0.78,
+      "heightOffset": 0.24,
       "rotationDegrees": 120,
-      "archetypeId": "roter_sandstein_bogen"
+      "archetypeId": "sichelduenen_meer"
     },
     {
       "coord": {
         "q": 30,
         "r": 34
       },
-      "biome": "redCanyon",
-      "elevation": "l2Highland",
-      "resource": "copper",
+      "biome": "desertDunes",
+      "elevation": "l1Lowland",
+      "resource": "oil",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0.78,
+      "heightOffset": 0.24,
       "rotationDegrees": 60,
-      "archetypeId": "roter_sandstein_bogen"
+      "archetypeId": "sichelduenen_meer"
     },
     {
       "coord": {
         "q": 31,
         "r": 34
       },
-      "biome": "redCanyon",
-      "elevation": "l2Highland",
+      "biome": "desertDunes",
+      "elevation": "l1Lowland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0.78,
+      "heightOffset": 0.24,
       "rotationDegrees": 240,
-      "archetypeId": "roter_sandstein_bogen"
+      "archetypeId": "sichelduenen_meer"
     },
     {
       "coord": {
         "q": 32,
         "r": 34
       },
-      "biome": "redCanyon",
-      "elevation": "l2Highland",
+      "biome": "desertDunes",
+      "elevation": "l1Lowland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0.78,
+      "heightOffset": 0.24,
       "rotationDegrees": 0,
-      "archetypeId": "roter_sandstein_bogen"
+      "archetypeId": "sichelduenen_meer"
     },
     {
       "coord": {
         "q": 33,
         "r": 34
       },
-      "biome": "redCanyon",
-      "elevation": "l2Highland",
+      "biome": "desertDunes",
+      "elevation": "l1Lowland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0.78,
+      "heightOffset": 0.24,
       "rotationDegrees": 180,
       "archetypeId": null
     },
@@ -31020,12 +31020,12 @@
         "q": 34,
         "r": 34
       },
-      "biome": "redCanyon",
-      "elevation": "l2Highland",
+      "biome": "desertDunes",
+      "elevation": "l1Lowland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0.78,
+      "heightOffset": 0.24,
       "rotationDegrees": 60,
       "archetypeId": null
     },
@@ -31034,12 +31034,12 @@
         "q": 35,
         "r": 34
       },
-      "biome": "redCanyon",
-      "elevation": "l2Highland",
+      "biome": "desertDunes",
+      "elevation": "l1Lowland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0.78,
+      "heightOffset": 0.24,
       "rotationDegrees": 120,
       "archetypeId": null
     },
@@ -31048,26 +31048,26 @@
         "q": 36,
         "r": 34
       },
-      "biome": "redCanyon",
-      "elevation": "l2Highland",
+      "biome": "desertDunes",
+      "elevation": "l1Lowland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0.78,
+      "heightOffset": 0.24,
       "rotationDegrees": 240,
-      "archetypeId": "roter_sandstein_bogen"
+      "archetypeId": "sichelduenen_meer"
     },
     {
       "coord": {
         "q": 37,
         "r": 34
       },
-      "biome": "redCanyon",
-      "elevation": "l2Highland",
+      "biome": "desertDunes",
+      "elevation": "l1Lowland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0.78,
+      "heightOffset": 0.24,
       "rotationDegrees": 60,
       "archetypeId": null
     },
@@ -31543,7 +31543,7 @@
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0.12,
+      "heightOffset": 0.14,
       "rotationDegrees": 180,
       "archetypeId": null
     },
@@ -31706,40 +31706,40 @@
         "q": 19,
         "r": 35
       },
-      "biome": "desertDunes",
+      "biome": "cottonPlains",
       "elevation": "l1Lowland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0.24,
+      "heightOffset": 0.22,
       "rotationDegrees": 120,
-      "archetypeId": "sichelduenen_meer"
+      "archetypeId": "flachs_blau_ebene"
     },
     {
       "coord": {
         "q": 20,
         "r": 35
       },
-      "biome": "desertDunes",
+      "biome": "cottonPlains",
       "elevation": "l1Lowland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0.24,
+      "heightOffset": 0.22,
       "rotationDegrees": 60,
-      "archetypeId": "sichelduenen_meer"
+      "archetypeId": "flachs_blau_ebene"
     },
     {
       "coord": {
         "q": 21,
         "r": 35
       },
-      "biome": "desertDunes",
+      "biome": "cottonPlains",
       "elevation": "l1Lowland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0.24,
+      "heightOffset": 0.22,
       "rotationDegrees": 0,
       "archetypeId": null
     },
@@ -31748,12 +31748,12 @@
         "q": 22,
         "r": 35
       },
-      "biome": "desertDunes",
+      "biome": "cottonPlains",
       "elevation": "l1Lowland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0.24,
+      "heightOffset": 0.22,
       "rotationDegrees": 240,
       "archetypeId": null
     },
@@ -31762,12 +31762,12 @@
         "q": 23,
         "r": 35
       },
-      "biome": "desertDunes",
+      "biome": "cottonPlains",
       "elevation": "l1Lowland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0.24,
+      "heightOffset": 0.22,
       "rotationDegrees": 120,
       "archetypeId": null
     },
@@ -31776,40 +31776,40 @@
         "q": 24,
         "r": 35
       },
-      "biome": "desertDunes",
+      "biome": "cottonPlains",
       "elevation": "l1Lowland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0.24,
+      "heightOffset": 0.22,
       "rotationDegrees": 180,
-      "archetypeId": "sichelduenen_meer"
+      "archetypeId": "flachs_blau_ebene"
     },
     {
       "coord": {
         "q": 25,
         "r": 35
       },
-      "biome": "desertDunes",
+      "biome": "cottonPlains",
       "elevation": "l1Lowland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0.24,
+      "heightOffset": 0.22,
       "rotationDegrees": 60,
-      "archetypeId": "sichelduenen_meer"
+      "archetypeId": "flachs_blau_ebene"
     },
     {
       "coord": {
         "q": 26,
         "r": 35
       },
-      "biome": "desertDunes",
+      "biome": "cottonPlains",
       "elevation": "l1Lowland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0.24,
+      "heightOffset": 0.22,
       "rotationDegrees": 300,
       "archetypeId": null
     },
@@ -31818,26 +31818,26 @@
         "q": 27,
         "r": 35
       },
-      "biome": "desertDunes",
+      "biome": "cottonPlains",
       "elevation": "l1Lowland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0.24,
+      "heightOffset": 0.22,
       "rotationDegrees": 300,
-      "archetypeId": "sichelduenen_meer"
+      "archetypeId": "flachs_blau_ebene"
     },
     {
       "coord": {
         "q": 28,
         "r": 35
       },
-      "biome": "desertDunes",
+      "biome": "cottonPlains",
       "elevation": "l1Lowland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0.24,
+      "heightOffset": 0.22,
       "rotationDegrees": 240,
       "archetypeId": null
     },
@@ -31902,12 +31902,12 @@
         "q": 33,
         "r": 35
       },
-      "biome": "redCanyon",
-      "elevation": "l2Highland",
+      "biome": "desertDunes",
+      "elevation": "l1Lowland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0.78,
+      "heightOffset": 0.24,
       "rotationDegrees": 120,
       "archetypeId": null
     },
@@ -31916,26 +31916,26 @@
         "q": 34,
         "r": 35
       },
-      "biome": "redCanyon",
-      "elevation": "l2Highland",
-      "resource": "copper",
+      "biome": "desertDunes",
+      "elevation": "l1Lowland",
+      "resource": "oil",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0.78,
+      "heightOffset": 0.24,
       "rotationDegrees": 300,
-      "archetypeId": "roter_sandstein_bogen"
+      "archetypeId": "sichelduenen_meer"
     },
     {
       "coord": {
         "q": 35,
         "r": 35
       },
-      "biome": "redCanyon",
-      "elevation": "l2Highland",
+      "biome": "desertDunes",
+      "elevation": "l1Lowland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0.78,
+      "heightOffset": 0.24,
       "rotationDegrees": 300,
       "archetypeId": null
     },
@@ -31944,12 +31944,12 @@
         "q": 36,
         "r": 35
       },
-      "biome": "redCanyon",
-      "elevation": "l2Highland",
+      "biome": "desertDunes",
+      "elevation": "l1Lowland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0.78,
+      "heightOffset": 0.24,
       "rotationDegrees": 0,
       "archetypeId": null
     },
@@ -31958,12 +31958,12 @@
         "q": 37,
         "r": 35
       },
-      "biome": "redCanyon",
-      "elevation": "l2Highland",
+      "biome": "desertDunes",
+      "elevation": "l1Lowland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0.78,
+      "heightOffset": 0.24,
       "rotationDegrees": 300,
       "archetypeId": null
     },
@@ -32439,7 +32439,7 @@
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0.12,
+      "heightOffset": 0.14,
       "rotationDegrees": 240,
       "archetypeId": "schilf_vogel_delta"
     },
@@ -32453,7 +32453,7 @@
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0.12,
+      "heightOffset": 0.14,
       "rotationDegrees": 0,
       "archetypeId": null
     },
@@ -32467,7 +32467,7 @@
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0.12,
+      "heightOffset": 0.14,
       "rotationDegrees": 300,
       "archetypeId": "schilf_vogel_delta"
     },
@@ -32476,12 +32476,12 @@
         "q": 10,
         "r": 36
       },
-      "biome": "cottonPlains",
+      "biome": "orchidRainforest",
       "elevation": "l1Lowland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0.22,
+      "heightOffset": 0.3,
       "rotationDegrees": 60,
       "archetypeId": null
     },
@@ -32490,12 +32490,12 @@
         "q": 11,
         "r": 36
       },
-      "biome": "cottonPlains",
+      "biome": "orchidRainforest",
       "elevation": "l1Lowland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0.22,
+      "heightOffset": 0.3,
       "rotationDegrees": 60,
       "archetypeId": null
     },
@@ -32504,12 +32504,12 @@
         "q": 12,
         "r": 36
       },
-      "biome": "cottonPlains",
+      "biome": "orchidRainforest",
       "elevation": "l1Lowland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0.22,
+      "heightOffset": 0.3,
       "rotationDegrees": 180,
       "archetypeId": null
     },
@@ -32518,12 +32518,12 @@
         "q": 13,
         "r": 36
       },
-      "biome": "cottonPlains",
+      "biome": "orchidRainforest",
       "elevation": "l1Lowland",
-      "resource": "cotton",
+      "resource": "cocoa",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0.22,
+      "heightOffset": 0.3,
       "rotationDegrees": 180,
       "archetypeId": null
     },
@@ -32532,12 +32532,12 @@
         "q": 14,
         "r": 36
       },
-      "biome": "cottonPlains",
+      "biome": "orchidRainforest",
       "elevation": "l1Lowland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0.22,
+      "heightOffset": 0.3,
       "rotationDegrees": 240,
       "archetypeId": null
     },
@@ -32546,12 +32546,12 @@
         "q": 15,
         "r": 36
       },
-      "biome": "cottonPlains",
+      "biome": "orchidRainforest",
       "elevation": "l1Lowland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0.22,
+      "heightOffset": 0.3,
       "rotationDegrees": 300,
       "archetypeId": null
     },
@@ -32560,40 +32560,40 @@
         "q": 16,
         "r": 36
       },
-      "biome": "cottonPlains",
+      "biome": "orchidRainforest",
       "elevation": "l1Lowland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0.22,
+      "heightOffset": 0.3,
       "rotationDegrees": 60,
-      "archetypeId": "flachs_blau_ebene"
+      "archetypeId": "kakao_urwald_tal"
     },
     {
       "coord": {
         "q": 17,
         "r": 36
       },
-      "biome": "cottonPlains",
+      "biome": "orchidRainforest",
       "elevation": "l1Lowland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0.22,
+      "heightOffset": 0.3,
       "rotationDegrees": 60,
-      "archetypeId": "flachs_blau_ebene"
+      "archetypeId": "nebel_wolkenwald"
     },
     {
       "coord": {
         "q": 18,
         "r": 36
       },
-      "biome": "cottonPlains",
+      "biome": "orchidRainforest",
       "elevation": "l1Lowland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0.22,
+      "heightOffset": 0.3,
       "rotationDegrees": 300,
       "archetypeId": null
     },
@@ -32602,12 +32602,12 @@
         "q": 19,
         "r": 36
       },
-      "biome": "desertDunes",
+      "biome": "orchidRainforest",
       "elevation": "l1Lowland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0.24,
+      "heightOffset": 0.3,
       "rotationDegrees": 240,
       "archetypeId": null
     },
@@ -32616,12 +32616,12 @@
         "q": 20,
         "r": 36
       },
-      "biome": "desertDunes",
+      "biome": "orchidRainforest",
       "elevation": "l1Lowland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0.24,
+      "heightOffset": 0.3,
       "rotationDegrees": 180,
       "archetypeId": null
     },
@@ -32630,12 +32630,12 @@
         "q": 21,
         "r": 36
       },
-      "biome": "desertDunes",
+      "biome": "bambooGrove",
       "elevation": "l1Lowland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0.24,
+      "heightOffset": 0.32,
       "rotationDegrees": 0,
       "archetypeId": null
     },
@@ -32644,12 +32644,12 @@
         "q": 22,
         "r": 36
       },
-      "biome": "desertDunes",
+      "biome": "bambooGrove",
       "elevation": "l1Lowland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0.24,
+      "heightOffset": 0.32,
       "rotationDegrees": 240,
       "archetypeId": null
     },
@@ -32658,12 +32658,12 @@
         "q": 23,
         "r": 36
       },
-      "biome": "desertDunes",
+      "biome": "tropicalJungle",
       "elevation": "l1Lowland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0.24,
+      "heightOffset": 0.3,
       "rotationDegrees": 60,
       "archetypeId": null
     },
@@ -32686,12 +32686,12 @@
         "q": 25,
         "r": 36
       },
-      "biome": "desertDunes",
+      "biome": "tropicalJungle",
       "elevation": "l1Lowland",
       "resource": "none",
       "hasRiver": true,
       "humanStructureCount": 0,
-      "heightOffset": 0.24,
+      "heightOffset": 0.3,
       "rotationDegrees": 300,
       "archetypeId": null
     },
@@ -32700,26 +32700,26 @@
         "q": 26,
         "r": 36
       },
-      "biome": "desertDunes",
+      "biome": "tropicalJungle",
       "elevation": "l1Lowland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0.24,
+      "heightOffset": 0.3,
       "rotationDegrees": 240,
-      "archetypeId": "sichelduenen_meer"
+      "archetypeId": "zimt_rinden_hain"
     },
     {
       "coord": {
         "q": 27,
         "r": 36
       },
-      "biome": "desertDunes",
+      "biome": "tropicalJungle",
       "elevation": "l1Lowland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0.24,
+      "heightOffset": 0.3,
       "rotationDegrees": 60,
       "archetypeId": null
     },
@@ -32728,12 +32728,12 @@
         "q": 28,
         "r": 36
       },
-      "biome": "desertDunes",
+      "biome": "tropicalJungle",
       "elevation": "l1Lowland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0.24,
+      "heightOffset": 0.3,
       "rotationDegrees": 60,
       "archetypeId": null
     },
@@ -32812,12 +32812,12 @@
         "q": 34,
         "r": 36
       },
-      "biome": "redCanyon",
-      "elevation": "l2Highland",
+      "biome": "desertDunes",
+      "elevation": "l1Lowland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0.78,
+      "heightOffset": 0.24,
       "rotationDegrees": 300,
       "archetypeId": null
     },
@@ -32826,26 +32826,26 @@
         "q": 35,
         "r": 36
       },
-      "biome": "redCanyon",
-      "elevation": "l2Highland",
+      "biome": "desertDunes",
+      "elevation": "l1Lowland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0.78,
+      "heightOffset": 0.24,
       "rotationDegrees": 60,
-      "archetypeId": "roter_sandstein_bogen"
+      "archetypeId": "sichelduenen_meer"
     },
     {
       "coord": {
         "q": 36,
         "r": 36
       },
-      "biome": "redCanyon",
-      "elevation": "l2Highland",
+      "biome": "desertDunes",
+      "elevation": "l1Lowland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0.78,
+      "heightOffset": 0.24,
       "rotationDegrees": 180,
       "archetypeId": null
     },
@@ -33363,7 +33363,7 @@
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0.12,
+      "heightOffset": 0.14,
       "rotationDegrees": 240,
       "archetypeId": "schilf_vogel_delta"
     },
@@ -33377,7 +33377,7 @@
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0.12,
+      "heightOffset": 0.14,
       "rotationDegrees": 0,
       "archetypeId": "schilf_vogel_delta"
     },
@@ -33386,12 +33386,12 @@
         "q": 11,
         "r": 37
       },
-      "biome": "mangroveDelta",
+      "biome": "orchidRainforest",
       "elevation": "l1Lowland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0.12,
+      "heightOffset": 0.3,
       "rotationDegrees": 0,
       "archetypeId": null
     },
@@ -33400,21 +33400,21 @@
         "q": 12,
         "r": 37
       },
-      "biome": "tropicalJungle",
+      "biome": "orchidRainforest",
       "elevation": "l1Lowland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
       "heightOffset": 0.3,
       "rotationDegrees": 240,
-      "archetypeId": "zimt_rinden_hain"
+      "archetypeId": "kakao_urwald_tal"
     },
     {
       "coord": {
         "q": 13,
         "r": 37
       },
-      "biome": "tropicalJungle",
+      "biome": "orchidRainforest",
       "elevation": "l1Lowland",
       "resource": "none",
       "hasRiver": false,
@@ -33428,7 +33428,7 @@
         "q": 14,
         "r": 37
       },
-      "biome": "tropicalJungle",
+      "biome": "orchidRainforest",
       "elevation": "l1Lowland",
       "resource": "none",
       "hasRiver": false,
@@ -33442,7 +33442,7 @@
         "q": 15,
         "r": 37
       },
-      "biome": "tropicalJungle",
+      "biome": "orchidRainforest",
       "elevation": "l1Lowland",
       "resource": "none",
       "hasRiver": false,
@@ -33456,7 +33456,7 @@
         "q": 16,
         "r": 37
       },
-      "biome": "tropicalJungle",
+      "biome": "orchidRainforest",
       "elevation": "l1Lowland",
       "resource": "none",
       "hasRiver": false,
@@ -33470,7 +33470,7 @@
         "q": 17,
         "r": 37
       },
-      "biome": "tropicalJungle",
+      "biome": "orchidRainforest",
       "elevation": "l1Lowland",
       "resource": "none",
       "hasRiver": false,
@@ -33484,7 +33484,7 @@
         "q": 18,
         "r": 37
       },
-      "biome": "tropicalJungle",
+      "biome": "orchidRainforest",
       "elevation": "l1Lowland",
       "resource": "none",
       "hasRiver": false,
@@ -33498,12 +33498,12 @@
         "q": 19,
         "r": 37
       },
-      "biome": "desertDunes",
+      "biome": "orchidRainforest",
       "elevation": "l1Lowland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0.24,
+      "heightOffset": 0.3,
       "rotationDegrees": 0,
       "archetypeId": null
     },
@@ -33512,12 +33512,12 @@
         "q": 20,
         "r": 37
       },
-      "biome": "desertDunes",
+      "biome": "orchidRainforest",
       "elevation": "l1Lowland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0.24,
+      "heightOffset": 0.3,
       "rotationDegrees": 120,
       "archetypeId": null
     },
@@ -33526,12 +33526,12 @@
         "q": 21,
         "r": 37
       },
-      "biome": "desertDunes",
+      "biome": "orchidRainforest",
       "elevation": "l1Lowland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0.24,
+      "heightOffset": 0.3,
       "rotationDegrees": 240,
       "archetypeId": null
     },
@@ -33540,12 +33540,12 @@
         "q": 22,
         "r": 37
       },
-      "biome": "desertDunes",
+      "biome": "tropicalJungle",
       "elevation": "l1Lowland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0.24,
+      "heightOffset": 0.3,
       "rotationDegrees": 240,
       "archetypeId": null
     },
@@ -33554,12 +33554,12 @@
         "q": 23,
         "r": 37
       },
-      "biome": "desertDunes",
+      "biome": "tropicalJungle",
       "elevation": "l1Lowland",
       "resource": "none",
       "hasRiver": true,
       "humanStructureCount": 0,
-      "heightOffset": 0.24,
+      "heightOffset": 0.3,
       "rotationDegrees": 0,
       "archetypeId": null
     },
@@ -33568,12 +33568,12 @@
         "q": 24,
         "r": 37
       },
-      "biome": "desertDunes",
+      "biome": "tropicalJungle",
       "elevation": "l1Lowland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0.24,
+      "heightOffset": 0.3,
       "rotationDegrees": 0,
       "archetypeId": null
     },
@@ -33582,12 +33582,12 @@
         "q": 25,
         "r": 37
       },
-      "biome": "desertDunes",
+      "biome": "tropicalJungle",
       "elevation": "l1Lowland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0.24,
+      "heightOffset": 0.3,
       "rotationDegrees": 240,
       "archetypeId": null
     },
@@ -33596,12 +33596,12 @@
         "q": 26,
         "r": 37
       },
-      "biome": "desertDunes",
+      "biome": "tropicalJungle",
       "elevation": "l1Lowland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0.24,
+      "heightOffset": 0.3,
       "rotationDegrees": 60,
       "archetypeId": null
     },
@@ -33610,12 +33610,12 @@
         "q": 27,
         "r": 37
       },
-      "biome": "desertDunes",
+      "biome": "tropicalJungle",
       "elevation": "l1Lowland",
       "resource": "none",
       "hasRiver": true,
       "humanStructureCount": 0,
-      "heightOffset": 0.24,
+      "heightOffset": 0.3,
       "rotationDegrees": 240,
       "archetypeId": null
     },
@@ -33624,14 +33624,14 @@
         "q": 28,
         "r": 37
       },
-      "biome": "desertDunes",
+      "biome": "tropicalJungle",
       "elevation": "l1Lowland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0.24,
+      "heightOffset": 0.3,
       "rotationDegrees": 240,
-      "archetypeId": "sichelduenen_meer"
+      "archetypeId": "zimt_rinden_hain"
     },
     {
       "coord": {
@@ -33722,14 +33722,14 @@
         "q": 35,
         "r": 37
       },
-      "biome": "redCanyon",
-      "elevation": "l2Highland",
+      "biome": "desertDunes",
+      "elevation": "l1Lowland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0.78,
+      "heightOffset": 0.24,
       "rotationDegrees": 180,
-      "archetypeId": "roter_sandstein_bogen"
+      "archetypeId": "sichelduenen_meer"
     },
     {
       "coord": {
@@ -34273,7 +34273,7 @@
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0.12,
+      "heightOffset": 0.14,
       "rotationDegrees": 240,
       "archetypeId": "schilf_vogel_delta"
     },
@@ -34287,7 +34287,7 @@
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0.12,
+      "heightOffset": 0.14,
       "rotationDegrees": 60,
       "archetypeId": null
     },
@@ -34301,7 +34301,7 @@
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0.12,
+      "heightOffset": 0.14,
       "rotationDegrees": 0,
       "archetypeId": null
     },
@@ -34310,7 +34310,7 @@
         "q": 13,
         "r": 38
       },
-      "biome": "tropicalJungle",
+      "biome": "orchidRainforest",
       "elevation": "l1Lowland",
       "resource": "none",
       "hasRiver": false,
@@ -34324,7 +34324,7 @@
         "q": 14,
         "r": 38
       },
-      "biome": "tropicalJungle",
+      "biome": "orchidRainforest",
       "elevation": "l1Lowland",
       "resource": "none",
       "hasRiver": false,
@@ -34338,49 +34338,49 @@
         "q": 15,
         "r": 38
       },
-      "biome": "tropicalJungle",
+      "biome": "orchidRainforest",
       "elevation": "l1Lowland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
       "heightOffset": 0.3,
       "rotationDegrees": 0,
-      "archetypeId": "zimt_rinden_hain"
+      "archetypeId": "nebel_wolkenwald"
     },
     {
       "coord": {
         "q": 16,
         "r": 38
       },
-      "biome": "tropicalJungle",
+      "biome": "orchidRainforest",
       "elevation": "l1Lowland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
       "heightOffset": 0.3,
       "rotationDegrees": 240,
-      "archetypeId": "zimt_rinden_hain"
+      "archetypeId": "nebel_wolkenwald"
     },
     {
       "coord": {
         "q": 17,
         "r": 38
       },
-      "biome": "tropicalJungle",
+      "biome": "orchidRainforest",
       "elevation": "l1Lowland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
       "heightOffset": 0.3,
       "rotationDegrees": 240,
-      "archetypeId": "zimt_rinden_hain"
+      "archetypeId": "kakao_urwald_tal"
     },
     {
       "coord": {
         "q": 18,
         "r": 38
       },
-      "biome": "tropicalJungle",
+      "biome": "orchidRainforest",
       "elevation": "l1Lowland",
       "resource": "none",
       "hasRiver": false,
@@ -34394,26 +34394,26 @@
         "q": 19,
         "r": 38
       },
-      "biome": "desertDunes",
+      "biome": "orchidRainforest",
       "elevation": "l1Lowland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0.24,
+      "heightOffset": 0.3,
       "rotationDegrees": 180,
-      "archetypeId": "sichelduenen_meer"
+      "archetypeId": "nebel_wolkenwald"
     },
     {
       "coord": {
         "q": 20,
         "r": 38
       },
-      "biome": "desertDunes",
+      "biome": "orchidRainforest",
       "elevation": "l1Lowland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0.24,
+      "heightOffset": 0.3,
       "rotationDegrees": 0,
       "archetypeId": null
     },
@@ -34422,26 +34422,26 @@
         "q": 21,
         "r": 38
       },
-      "biome": "desertDunes",
+      "biome": "orchidRainforest",
       "elevation": "l1Lowland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0.24,
+      "heightOffset": 0.3,
       "rotationDegrees": 0,
-      "archetypeId": "sichelduenen_meer"
+      "archetypeId": "kakao_urwald_tal"
     },
     {
       "coord": {
         "q": 22,
         "r": 38
       },
-      "biome": "desertDunes",
+      "biome": "tropicalJungle",
       "elevation": "l1Lowland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0.24,
+      "heightOffset": 0.3,
       "rotationDegrees": 120,
       "archetypeId": null
     },
@@ -34450,26 +34450,26 @@
         "q": 23,
         "r": 38
       },
-      "biome": "desertDunes",
+      "biome": "tropicalJungle",
       "elevation": "l1Lowland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0.24,
+      "heightOffset": 0.3,
       "rotationDegrees": 120,
-      "archetypeId": "sichelduenen_meer"
+      "archetypeId": "zimt_rinden_hain"
     },
     {
       "coord": {
         "q": 24,
         "r": 38
       },
-      "biome": "desertDunes",
+      "biome": "tropicalJungle",
       "elevation": "l1Lowland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0.24,
+      "heightOffset": 0.3,
       "rotationDegrees": 240,
       "archetypeId": null
     },
@@ -34478,12 +34478,12 @@
         "q": 25,
         "r": 38
       },
-      "biome": "desertDunes",
+      "biome": "tropicalJungle",
       "elevation": "l1Lowland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0.24,
+      "heightOffset": 0.3,
       "rotationDegrees": 240,
       "archetypeId": null
     },
@@ -34492,40 +34492,40 @@
         "q": 26,
         "r": 38
       },
-      "biome": "desertDunes",
+      "biome": "tropicalJungle",
       "elevation": "l1Lowland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0.24,
+      "heightOffset": 0.3,
       "rotationDegrees": 300,
-      "archetypeId": "sichelduenen_meer"
+      "archetypeId": "zimt_rinden_hain"
     },
     {
       "coord": {
         "q": 27,
         "r": 38
       },
-      "biome": "desertDunes",
+      "biome": "tropicalJungle",
       "elevation": "l1Lowland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0.24,
+      "heightOffset": 0.3,
       "rotationDegrees": 60,
-      "archetypeId": "sichelduenen_meer"
+      "archetypeId": "zimt_rinden_hain"
     },
     {
       "coord": {
         "q": 28,
         "r": 38
       },
-      "biome": "desertDunes",
+      "biome": "tropicalJungle",
       "elevation": "l1Lowland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0.24,
+      "heightOffset": 0.3,
       "rotationDegrees": 240,
       "archetypeId": null
     },
@@ -35197,7 +35197,7 @@
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0.12,
+      "heightOffset": 0.14,
       "rotationDegrees": 120,
       "archetypeId": "schilf_vogel_delta"
     },
@@ -35211,7 +35211,7 @@
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0.12,
+      "heightOffset": 0.14,
       "rotationDegrees": 300,
       "archetypeId": null
     },
@@ -35220,12 +35220,12 @@
         "q": 14,
         "r": 39
       },
-      "biome": "mangroveDelta",
+      "biome": "orchidRainforest",
       "elevation": "l1Lowland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0.12,
+      "heightOffset": 0.3,
       "rotationDegrees": 240,
       "archetypeId": null
     },
@@ -35234,7 +35234,7 @@
         "q": 15,
         "r": 39
       },
-      "biome": "tropicalJungle",
+      "biome": "orchidRainforest",
       "elevation": "l1Lowland",
       "resource": "none",
       "hasRiver": false,
@@ -35248,21 +35248,21 @@
         "q": 16,
         "r": 39
       },
-      "biome": "tropicalJungle",
+      "biome": "orchidRainforest",
       "elevation": "l1Lowland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
       "heightOffset": 0.3,
       "rotationDegrees": 0,
-      "archetypeId": "zimt_rinden_hain"
+      "archetypeId": "kakao_urwald_tal"
     },
     {
       "coord": {
         "q": 17,
         "r": 39
       },
-      "biome": "tropicalJungle",
+      "biome": "orchidRainforest",
       "elevation": "l1Lowland",
       "resource": "none",
       "hasRiver": false,
@@ -35276,26 +35276,26 @@
         "q": 18,
         "r": 39
       },
-      "biome": "tropicalJungle",
+      "biome": "orchidRainforest",
       "elevation": "l1Lowland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
       "heightOffset": 0.3,
       "rotationDegrees": 60,
-      "archetypeId": "zimt_rinden_hain"
+      "archetypeId": "nebel_wolkenwald"
     },
     {
       "coord": {
         "q": 19,
         "r": 39
       },
-      "biome": "desertDunes",
+      "biome": "orchidRainforest",
       "elevation": "l1Lowland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0.24,
+      "heightOffset": 0.3,
       "rotationDegrees": 300,
       "archetypeId": null
     },
@@ -35304,26 +35304,26 @@
         "q": 20,
         "r": 39
       },
-      "biome": "desertDunes",
+      "biome": "orchidRainforest",
       "elevation": "l1Lowland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0.24,
+      "heightOffset": 0.3,
       "rotationDegrees": 60,
-      "archetypeId": "sichelduenen_meer"
+      "archetypeId": "nebel_wolkenwald"
     },
     {
       "coord": {
         "q": 21,
         "r": 39
       },
-      "biome": "desertDunes",
+      "biome": "orchidRainforest",
       "elevation": "l1Lowland",
       "resource": "none",
       "hasRiver": true,
       "humanStructureCount": 0,
-      "heightOffset": 0.24,
+      "heightOffset": 0.3,
       "rotationDegrees": 180,
       "archetypeId": null
     },
@@ -35332,12 +35332,12 @@
         "q": 22,
         "r": 39
       },
-      "biome": "desertDunes",
+      "biome": "tropicalJungle",
       "elevation": "l1Lowland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0.24,
+      "heightOffset": 0.3,
       "rotationDegrees": 180,
       "archetypeId": null
     },
@@ -35346,12 +35346,12 @@
         "q": 23,
         "r": 39
       },
-      "biome": "desertDunes",
+      "biome": "tropicalJungle",
       "elevation": "l1Lowland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0.24,
+      "heightOffset": 0.3,
       "rotationDegrees": 180,
       "archetypeId": null
     },
@@ -35360,12 +35360,12 @@
         "q": 24,
         "r": 39
       },
-      "biome": "desertDunes",
+      "biome": "tropicalJungle",
       "elevation": "l1Lowland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0.24,
+      "heightOffset": 0.3,
       "rotationDegrees": 180,
       "archetypeId": null
     },
@@ -35374,26 +35374,26 @@
         "q": 25,
         "r": 39
       },
-      "biome": "desertDunes",
+      "biome": "tropicalJungle",
       "elevation": "l1Lowland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0.24,
+      "heightOffset": 0.3,
       "rotationDegrees": 0,
-      "archetypeId": "sichelduenen_meer"
+      "archetypeId": "zimt_rinden_hain"
     },
     {
       "coord": {
         "q": 26,
         "r": 39
       },
-      "biome": "desertDunes",
+      "biome": "tropicalJungle",
       "elevation": "l1Lowland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0.24,
+      "heightOffset": 0.3,
       "rotationDegrees": 240,
       "archetypeId": null
     },
@@ -35402,26 +35402,26 @@
         "q": 27,
         "r": 39
       },
-      "biome": "desertDunes",
+      "biome": "tropicalJungle",
       "elevation": "l1Lowland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0.24,
+      "heightOffset": 0.3,
       "rotationDegrees": 300,
-      "archetypeId": "sichelduenen_meer"
+      "archetypeId": "zimt_rinden_hain"
     },
     {
       "coord": {
         "q": 28,
         "r": 39
       },
-      "biome": "desertDunes",
+      "biome": "tropicalJungle",
       "elevation": "l1Lowland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0.24,
+      "heightOffset": 0.3,
       "rotationDegrees": 180,
       "archetypeId": null
     },
@@ -36121,7 +36121,7 @@
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0.12,
+      "heightOffset": 0.14,
       "rotationDegrees": 60,
       "archetypeId": null
     },
@@ -36135,7 +36135,7 @@
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0.12,
+      "heightOffset": 0.14,
       "rotationDegrees": 180,
       "archetypeId": "schilf_vogel_delta"
     },
@@ -36144,12 +36144,12 @@
         "q": 16,
         "r": 40
       },
-      "biome": "mangroveDelta",
+      "biome": "orchidRainforest",
       "elevation": "l1Lowland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0.12,
+      "heightOffset": 0.3,
       "rotationDegrees": 0,
       "archetypeId": null
     },
@@ -36158,40 +36158,40 @@
         "q": 17,
         "r": 40
       },
-      "biome": "tropicalJungle",
+      "biome": "orchidRainforest",
       "elevation": "l1Lowland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
       "heightOffset": 0.3,
       "rotationDegrees": 0,
-      "archetypeId": "zimt_rinden_hain"
+      "archetypeId": "nebel_wolkenwald"
     },
     {
       "coord": {
         "q": 18,
         "r": 40
       },
-      "biome": "tropicalJungle",
+      "biome": "orchidRainforest",
       "elevation": "l1Lowland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
       "heightOffset": 0.3,
       "rotationDegrees": 120,
-      "archetypeId": "zimt_rinden_hain"
+      "archetypeId": "nebel_wolkenwald"
     },
     {
       "coord": {
         "q": 19,
         "r": 40
       },
-      "biome": "desertDunes",
+      "biome": "orchidRainforest",
       "elevation": "l1Lowland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0.24,
+      "heightOffset": 0.3,
       "rotationDegrees": 180,
       "archetypeId": null
     },
@@ -36200,26 +36200,26 @@
         "q": 20,
         "r": 40
       },
-      "biome": "desertDunes",
+      "biome": "orchidRainforest",
       "elevation": "l1Lowland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0.24,
+      "heightOffset": 0.3,
       "rotationDegrees": 0,
-      "archetypeId": "sichelduenen_meer"
+      "archetypeId": "kakao_urwald_tal"
     },
     {
       "coord": {
         "q": 21,
         "r": 40
       },
-      "biome": "desertDunes",
+      "biome": "orchidRainforest",
       "elevation": "l1Lowland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0.24,
+      "heightOffset": 0.3,
       "rotationDegrees": 120,
       "archetypeId": null
     },
@@ -36228,14 +36228,14 @@
         "q": 22,
         "r": 40
       },
-      "biome": "desertDunes",
+      "biome": "mangroveDelta",
       "elevation": "l1Lowland",
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0.24,
+      "heightOffset": 0.14,
       "rotationDegrees": 300,
-      "archetypeId": "sichelduenen_meer"
+      "archetypeId": "schilf_vogel_delta"
     },
     {
       "coord": {
@@ -36247,7 +36247,7 @@
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0.12,
+      "heightOffset": 0.14,
       "rotationDegrees": 180,
       "archetypeId": "schilf_vogel_delta"
     },
@@ -36261,7 +36261,7 @@
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0.12,
+      "heightOffset": 0.14,
       "rotationDegrees": 0,
       "archetypeId": "schilf_vogel_delta"
     },
@@ -36275,7 +36275,7 @@
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0.12,
+      "heightOffset": 0.14,
       "rotationDegrees": 240,
       "archetypeId": "schilf_vogel_delta"
     },
@@ -36289,7 +36289,7 @@
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0.12,
+      "heightOffset": 0.14,
       "rotationDegrees": 240,
       "archetypeId": null
     },
@@ -36303,7 +36303,7 @@
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0.12,
+      "heightOffset": 0.14,
       "rotationDegrees": 0,
       "archetypeId": "schilf_vogel_delta"
     },
@@ -36317,7 +36317,7 @@
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0.12,
+      "heightOffset": 0.14,
       "rotationDegrees": 240,
       "archetypeId": null
     },
@@ -36354,14 +36354,14 @@
         "q": 31,
         "r": 40
       },
-      "biome": "mangroveDelta",
+      "biome": "desertDunes",
       "elevation": "l1Lowland",
       "resource": "none",
       "hasRiver": true,
       "humanStructureCount": 0,
-      "heightOffset": 0.12,
+      "heightOffset": 0.24,
       "rotationDegrees": 120,
-      "archetypeId": "schilf_vogel_delta"
+      "archetypeId": "sichelduenen_meer"
     },
     {
       "coord": {
@@ -37045,7 +37045,7 @@
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0.12,
+      "heightOffset": 0.14,
       "rotationDegrees": 180,
       "archetypeId": "schilf_vogel_delta"
     },
@@ -37059,7 +37059,7 @@
       "resource": "none",
       "hasRiver": false,
       "humanStructureCount": 0,
-      "heightOffset": 0.12,
+      "heightOffset": 0.14,
       "rotationDegrees": 0,
       "archetypeId": null
     },
@@ -37096,12 +37096,12 @@
         "q": 20,
         "r": 41
       },
-      "biome": "desertDunes",
+      "biome": "mangroveDelta",
       "elevation": "l1Lowland",
       "resource": "none",
       "hasRiver": true,
       "humanStructureCount": 0,
-      "heightOffset": 0.24,
+      "heightOffset": 0.14,
       "rotationDegrees": 0,
       "archetypeId": null
     },
@@ -37264,12 +37264,12 @@
         "q": 32,
         "r": 41
       },
-      "biome": "mangroveDelta",
+      "biome": "desertDunes",
       "elevation": "l1Lowland",
       "resource": "none",
       "hasRiver": true,
       "humanStructureCount": 0,
-      "heightOffset": 0.12,
+      "heightOffset": 0.24,
       "rotationDegrees": 60,
       "archetypeId": null
     },

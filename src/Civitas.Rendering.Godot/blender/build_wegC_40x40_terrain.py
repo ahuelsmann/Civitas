@@ -195,9 +195,9 @@ def build_40x40_earth():
             "cz": round(cz, 5),
         }
         if biome in ("coralLagoon", "coralReefAtoll", "shellLagoon"):
-            entry["r_blob"] = 2.25
+            entry["r_blob"] = 3.05
         elif biome in ("coastalCove", "mangroveDelta"):
-            entry["r_blob"] = 2.65
+            entry["r_blob"] = 3.12
         elif biome in ("alpineMountain", "snowGlacier", "rockyMesa", "redCanyon", "volcanicCaldera", "basaltCliffs", "chalkCliffs", "fjordCliff", "iceCavern"):
             entry["r_blob"] = 3.35
         else:
