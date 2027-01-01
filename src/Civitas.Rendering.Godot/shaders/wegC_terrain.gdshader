@@ -438,14 +438,15 @@ void fragment() {
 	vec3 bank_tint = mix(vec3(0.36, 0.32, 0.20), vec3(0.24, 0.30, 0.34), exoplanet_mix);
 	albedo = mix(albedo, mix(albedo * 0.72, bank_tint, 0.38), river_bank_band * 0.78);
 
-	// Civitas #129: Scope matte-beach & narrow-wet-rim strictly to habitable coastlines (Earth + habitable exoplanets).
-	// Inland deserts (Sahara/Gobi) and Mars/Moon/Europa/Titan preserve exact 6c03912 material output!
+	// Civitas #129: Scope matte-beach & narrow-wet-rim strictly to habitable coastlines (Earth + habitable exoplanets),
+	// gated by BOTH elevation AND true coastal SDF distance (cs.r) so low inland exoplanet plains, Sahara & Mars/Moon/Europa/Titan stay 100% 6c03912!
 	float is_habitable_world = (1.0 - mars_mix) * (1.0 - moon_mix) * (1.0 - europa_mix) * (1.0 - titan_mix);
-	float coast_band = smoothstep(0.55, 0.08, dist_above_water) * smoothstep(-0.22, 0.02, dist_above_water) * is_habitable_world;
+	float shore_sdf = cs.r * 16.0 - 6.0; // 0 = shoreline, -6 = deep inland (same convention as wegC_ocean.gdshader)
+	float near_shore = smoothstep(-4.5, -2.0, shore_sdf);
+	float coast_band = (1.0 - smoothstep(0.08, 0.55, dist_above_water)) * smoothstep(-0.22, 0.02, dist_above_water) * near_shore * is_habitable_world;
 
 	float wet_legacy = (1.0 - smoothstep(0.0, 0.42, dist_above_water)) * dry_factor;
 	float wet_hab = (1.0 - smoothstep(0.0, 0.14, dist_above_water)) * dry_factor;
-	float wet = mix(wet_legacy, wet_hab, coast_band);
 
 	vec3 albedo_legacy = mix(albedo, albedo * vec3(0.61, 0.62, 0.64), wet_legacy * 0.88);
 	vec3 albedo_hab = mix(albedo, albedo * vec3(0.64, 0.65, 0.67), wet_hab * 0.82);
