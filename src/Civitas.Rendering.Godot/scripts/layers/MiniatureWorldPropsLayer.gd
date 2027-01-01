@@ -1374,30 +1374,31 @@ func _populate_mars_tile(rng: RandomNumberGenerator, loader: BlueprintLoader, ti
 
 	match biome:
 		"volcanicCaldera":
-			# ONLY ONE monumental craggy Olympus Mons shield massif on the north-west Tharsis highland!
-			var s_volc := _glb_norm_scale(loader, "mars-olympus-volcano", 1.0)
-			var h_volc := 5.8
-			var sc := h_volc * s_volc
-			_queue_prop(
-				"mars_olympus_volcano",
-				"mars-olympus-volcano",
-				_make_xform(Vector3(cx, base_y - 0.82, cz), yaw, Vector3(sc * 1.92, sc, sc * 1.85)),
-				{"*": _mat_cache["geology_alpine"]}
-			)
+			# Olympus Mons & Tharsis shield volcanoes are sculpted organically into the 192x192 terrain mesh
+			# (NO pasted plastic blob!). Accent the caldera rim with subtle dark volcanic basalt columns.
+			if (q * 3 + r * 5) % 3 == 0:
+				var s_basv := _glb_norm_scale(loader, "biome-basalt-columns", 1.0)
+				var sc_bv := rng.randf_range(0.85, 1.35) * s_basv
+				_queue_prop("basalt_columns", "biome-basalt-columns", _make_xform(Vector3(cx, base_y - 0.18, cz), yaw, Vector3(sc_bv * 1.2, sc_bv * 0.85, sc_bv * 1.2)))
 		"rockyMesa":
-			# Clean angular Humankind-style canyon cliff outcrops along Valles Marineris rim (ZERO sombrero hats!)
-			var use_a := ((q + r) % 2 == 0)
-			var mid := "geology-mesa-cliff-a" if use_a else "geology-mesa-cliff-b"
-			var mkey := "mesa_cliff_a" if use_a else "mesa_cliff_b"
-			var s_butte := _glb_norm_scale(loader, mid, 1.0)
-			var h_butte := rng.randf_range(2.6, 3.4)
-			var sc_b := h_butte * s_butte
-			_queue_prop(
-				mkey,
-				mid,
-				_make_xform(Vector3(cx, base_y - 1.35, cz), yaw, Vector3(sc_b * 1.18, sc_b * 0.85, sc_b * 1.05)),
-				{"*": _mat_cache["geology_mesa"]}
-			)
+			# Sculpted Humankind-style stepped terracotta mesas & dramatic Martian sandstone arches along canyon rims!
+			if (q + r) % 3 == 0:
+				var s_ma := _glb_norm_scale(loader, "biome-sandstone-arch", 1.0)
+				var sc_ma := rng.randf_range(1.65, 2.35) * s_ma
+				_queue_prop("sandstone_arch", "biome-sandstone-arch", _make_xform(Vector3(cx, base_y - 0.24, cz), yaw, Vector3(sc_ma * 1.15, sc_ma, sc_ma * 1.10)))
+			else:
+				var use_a := ((q + r) % 2 == 0)
+				var mid := "geology-mesa-cliff-a" if use_a else "geology-mesa-cliff-b"
+				var mkey := "mesa_cliff_a" if use_a else "mesa_cliff_b"
+				var s_butte := _glb_norm_scale(loader, mid, 1.0)
+				var h_butte := rng.randf_range(1.8, 2.6)
+				var sc_b := h_butte * s_butte
+				_queue_prop(
+					mkey,
+					mid,
+					_make_xform(Vector3(cx, base_y - 0.95, cz), yaw, Vector3(sc_b * 1.08, sc_b * 0.80, sc_b * 1.02)),
+					{"*": _mat_cache["geology_mesa"]}
+				)
 		"copperCrag":
 			# Impact craters are carved directly into the 300x300 Mars terrain mesh (NO raised donut props!).
 			# Scatter 3 small weathered ejecta boulders along the outer crater ejecta lip only.

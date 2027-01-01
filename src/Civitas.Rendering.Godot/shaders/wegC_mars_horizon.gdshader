@@ -63,8 +63,8 @@ void fragment() {
 
 	float dune_drift = fbm_soft(wp_xz * 0.32 + stroke_warp * 0.45 + vec2(4.2, -3.1));
 	float macro_dune = fbm_soft(wp_xz * 0.065 + vec2(-1.4, 2.8));
-	vec3 sand_a = vec3(0.465, 0.185, 0.092);
-	vec3 sand_b = vec3(0.765, 0.385, 0.195);
+	vec3 sand_a = vec3(0.455, 0.245, 0.115);
+	vec3 sand_b = vec3(0.685, 0.395, 0.195);
 	float sand_mix = clamp(mix(0.5, dune_drift, detail_fade) * 0.24 + wash_field * 0.46 + macro_dune * 0.30, 0.0, 1.0);
 	vec3 albedo = mix(sand_a, sand_b, sand_mix) * pigment_wash;
 

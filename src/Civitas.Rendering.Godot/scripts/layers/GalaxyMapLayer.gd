@@ -578,7 +578,11 @@ func _pregenerate_surface_blueprints() -> void:
 			var p_rad := float(p.get("radius", 0.72))
 			if bool(p.get("canLand", false)):
 				var preset := str(p.get("surfaceBlueprintId", ""))
-				if preset.is_empty() or (sid != "sol" and (preset == "earth" or preset == "mars")):
+				if pid == "sol-mercury":
+					preset = "moon"
+				elif pid == "sol-venus":
+					preset = "titan"
+				elif preset.is_empty() or (sid != "sol" and (preset == "earth" or preset == "mars")):
 					preset = _resolve_surface_preset_for_kind(p_kind, sid == "sol", false)
 				var map_sz := _resolve_world_map_size(pid, p_rad, false, max_map)
 				surface_blueprints_by_body_id[pid] = {

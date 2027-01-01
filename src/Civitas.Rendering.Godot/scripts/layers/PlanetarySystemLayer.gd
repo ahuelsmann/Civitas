@@ -164,6 +164,17 @@ func find_closest_planet_to_world_global(world_xz: Vector3, landable_only: bool 
 		if d2 < best_d2:
 			best_d2 = d2
 			best_data = d
+	for me in _moon_entries:
+		var md: Dictionary = (me["data"] as Dictionary).duplicate(true)
+		md["canLand"] = true
+		md["isMoon"] = true
+		var gpos := (me["node"] as Node3D).global_position
+		var dx := gpos.x - world_xz.x
+		var dz := gpos.z - world_xz.z
+		var d2 := dx * dx + dz * dz
+		if d2 < best_d2:
+			best_d2 = d2
+			best_data = md
 	return best_data
 
 
@@ -175,6 +186,12 @@ func get_planet_global_pos(planet_id_or_surface_id: String) -> Vector3:
 		var sid := str(d.get("surfaceBlueprintId", ""))
 		if pid == planet_id_or_surface_id or (not sid.is_empty() and sid == planet_id_or_surface_id):
 			return (pe["node"] as Node3D).global_position
+	for me in _moon_entries:
+		var md: Dictionary = me["data"]
+		var mid := str(md.get("id", ""))
+		var msid := str(md.get("surfaceBlueprintId", ""))
+		if mid == planet_id_or_surface_id or (not msid.is_empty() and msid == planet_id_or_surface_id):
+			return (me["node"] as Node3D).global_position
 	return root.global_position if root else Vector3.ZERO
 
 
@@ -453,6 +470,18 @@ func find_closest_planet_to_world(world_xz: Vector3, landable_only: bool = true)
 		if d2 < best_d2:
 			best_d2 = d2
 			best_data = d
+	for me in _moon_entries:
+		var md: Dictionary = (me["data"] as Dictionary).duplicate(true)
+		md["canLand"] = true
+		md["isMoon"] = true
+		var gpos := (me["node"] as Node3D).global_position
+		var lpos := root.to_local(gpos) if root else gpos
+		var dx := lpos.x - world_xz.x
+		var dz := lpos.z - world_xz.z
+		var d2 := dx * dx + dz * dz
+		if d2 < best_d2:
+			best_d2 = d2
+			best_data = md
 	return best_data
 
 

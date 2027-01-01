@@ -696,14 +696,21 @@ func _reload_surface_blueprint_atomic(planet_key: String, style_key: String, exp
 		elif style_key == "leckerbissen":
 			target_bp = DEFAULT_BLUEPRINT_LECKERBISSEN
 
+	var is_real_earth: bool = (planet_key == "earth" or planet_key == "realworld") and (_active_planet_body_id.is_empty() or _active_planet_body_id == "sol-earth")
+	var is_real_mars: bool = (planet_key == "mars") and (_active_planet_body_id.is_empty() or _active_planet_body_id == "sol-mars")
+	if (planet_key == "earth" or planet_key == "mars") and not is_real_earth and not is_real_mars:
+		planet_key = "kepler"
+		if explicit_bp_path.is_empty() or target_bp == DEFAULT_BLUEPRINT_EARTH or target_bp == DEFAULT_BLUEPRINT_MARS:
+			target_bp = DEFAULT_BLUEPRINT_KEPLER
+
 	var next_exo_profile: Dictionary = {}
 	if planet_key == "kepler":
 		var exo_id := _active_planet_body_id if not _active_planet_body_id.is_empty() else "kepler-442b"
 		next_exo_profile = ExoplanetIdentityGeneratorScript.build_profile(exo_id, _active_planet_display_name)
 
+	var same_body_identity: bool = (planet_key == _active_planet) and (_active_planet_body_id == _last_loaded_body_id)
 	var same_exo_identity: bool = (planet_key != "kepler") or (str(next_exo_profile.get("body_id", "")) == str(_active_exo_profile.get("body_id", "")))
-	var same_rocky_identity: bool = not (planet_key == "moon" or planet_key == "europa" or planet_key == "titan") or (planet_key == _active_planet and _active_planet_body_id == _last_loaded_body_id)
-	if target_bp == _blueprint_path and same_exo_identity and same_rocky_identity:
+	if target_bp == _blueprint_path and same_body_identity and same_exo_identity:
 		_active_planet = planet_key
 		_active_exo_profile = next_exo_profile
 		_apply_surface_style(style_key, _active_planet == "kepler", _active_planet == "mars", _active_planet == "moon", _active_planet == "europa", _active_planet == "titan")
@@ -2113,13 +2120,20 @@ func _on_system_zoom_enter_down(selected_planet: Dictionary) -> void:
 	var target_body: Dictionary = {}
 	if not selected_planet.is_empty() and bool(selected_planet.get("canLand", false)):
 		target_body = selected_planet
-		var surf_id := str(selected_planet.get("surfaceBlueprintId", _active_planet))
+		var pid_z := str(selected_planet.get("id", ""))
+		var bp_z: Dictionary = _galaxy_layer.get_surface_blueprint_for_body(pid_z) if _galaxy_layer else {}
+		var fallback_p := "moon" if bool(selected_planet.get("isMoon", false)) else "kepler"
+		var surf_id := str(bp_z.get("preset", selected_planet.get("surfaceBlueprintId", fallback_p)))
+		if surf_id.is_empty():
+			surf_id = fallback_p
 		target_planet = _normalize_planet_key(surf_id)
 	elif _system_layer and _system_layer.active_system.get("planets", []) is Array:
 		for p_var in (_system_layer.active_system.get("planets", []) as Array):
 			if p_var is Dictionary and bool((p_var as Dictionary).get("canLand", false)):
 				target_body = p_var as Dictionary
-				var surf_id := str(target_body.get("surfaceBlueprintId", _active_planet))
+				var pid_z2 := str(target_body.get("id", ""))
+				var bp_z2: Dictionary = _galaxy_layer.get_surface_blueprint_for_body(pid_z2) if _galaxy_layer else {}
+				var surf_id := str(bp_z2.get("preset", target_body.get("surfaceBlueprintId", "kepler")))
 				target_planet = _normalize_planet_key(surf_id)
 				break
 	_transition_target_planet_body = target_body

@@ -415,11 +415,43 @@ static func _ridged(x: float, z: float) -> float:
 # ==============================================================================
 # Baustein 2 — Real World Map (Echte Erdkarte 40x40 in Storybook Watercolor 3D!)
 # ==============================================================================
+static var _rw_earth_cache: Dictionary = {}
+
 static func generate_real_world_earth(loader: RefCounted) -> Dictionary:
 	if loader == null:
 		return {}
 	var t0 := Time.get_ticks_msec()
-	const RW_N := 320
+	const RW_N := 256
+	var cache_key := "%dx%d" % [int(loader.width), int(loader.height)]
+	if _rw_earth_cache.has(cache_key):
+		var c: Dictionary = _rw_earth_cache[cache_key]
+		loader.offset_x = float(c["offset_x"])
+		loader.offset_z = float(c["offset_z"])
+		loader.min_x = float(c["min_x"])
+		loader.max_x = float(c["max_x"])
+		loader.min_z = float(c["min_z"])
+		loader.max_z = float(c["max_z"])
+		loader.grid_n = int(c["grid_n"])
+		loader._hm_data = c["hm"]
+		loader._coast_sdf_img = c["coast_img"]
+		var cached_tiles: Array = c["tiles"]
+		if cached_tiles.size() == loader.tiles.size():
+			for i in range(loader.tiles.size()):
+				var dst: Dictionary = loader.tiles[i]
+				var src: Dictionary = cached_tiles[i]
+				dst["cx"] = src["cx"]
+				dst["cz"] = src["cz"]
+				dst["height_offset"] = src["height_offset"]
+				dst["biome"] = src["biome"]
+				dst["elevation"] = src["elevation"]
+				dst["is_forest"] = src["is_forest"]
+				dst["is_custom_archetype"] = false
+				dst["prop_rules"] = []
+				dst["resource"] = src["resource"]
+				dst["name_de"] = src["name_de"]
+				dst["res_de"] = src["res_de"]
+			print("[Civitas3] Instant Earth cache hit (%s) in %d ms" % [cache_key, Time.get_ticks_msec() - t0])
+			return c["result"]
 	if _rw_poly_cache.is_empty():
 		_rw_poly_cache = _build_real_world_polygons()
 
@@ -1004,12 +1036,41 @@ static func generate_real_world_earth(loader: RefCounted) -> Dictionary:
 	var elapsed_ms := Time.get_ticks_msec() - t0
 	print("[Civitas3] Live 3D Real World Earth Map generated in %d ms (%dx%d, 4x2 chunks)" % [elapsed_ms, RW_N, RW_N])
 
-	return {
+	var result := {
 		"meshes": chunk_meshes,
 		"splat_a": ImageTexture.create_from_image(splat_a_img),
 		"splat_b": ImageTexture.create_from_image(splat_b_img),
 		"coast_sdf": ImageTexture.create_from_image(coast_img),
 	}
+	var snap_tiles: Array = []
+	snap_tiles.resize(loader.tiles.size())
+	for ti in range(loader.tiles.size()):
+		var t_src: Dictionary = loader.tiles[ti]
+		snap_tiles[ti] = {
+			"cx": t_src["cx"],
+			"cz": t_src["cz"],
+			"height_offset": t_src["height_offset"],
+			"biome": t_src["biome"],
+			"elevation": t_src["elevation"],
+			"is_forest": t_src["is_forest"],
+			"resource": t_src["resource"],
+			"name_de": t_src.get("name_de", ""),
+			"res_de": t_src.get("res_de", "Keine"),
+		}
+	_rw_earth_cache[cache_key] = {
+		"offset_x": loader.offset_x,
+		"offset_z": loader.offset_z,
+		"min_x": loader.min_x,
+		"max_x": loader.max_x,
+		"min_z": loader.min_z,
+		"max_z": loader.max_z,
+		"grid_n": RW_N,
+		"hm": hm,
+		"coast_img": coast_img,
+		"tiles": snap_tiles,
+		"result": result,
+	}
+	return result
 
 
 static func _blob(u: float, v: float, cu: float, cv: float, ru: float, rv: float) -> float:
@@ -1245,7 +1306,7 @@ static func generate_mars_calm(loader: RefCounted) -> Dictionary:
 	if loader == null:
 		return {}
 	var t0 := Time.get_ticks_msec()
-	const M_N := 136
+	const M_N := 192
 
 	var min_x: float = loader.min_x
 	var max_x: float = loader.max_x
@@ -1260,14 +1321,17 @@ static func generate_mars_calm(loader: RefCounted) -> Dictionary:
 	var splat_b_img := Image.create(M_N, M_N, false, Image.FORMAT_RGBA8)
 	var coast_img := Image.create(M_N, M_N, false, Image.FORMAT_RGBA8)
 
-	# 6 clean, well-spaced Martian impact craters: [u, v, radius_u, depth]
+	# 9 varied realistic Martian impact craters: [u, v, radius_u, depth, has_central_peak]
 	var craters := [
-		[0.72, 0.30, 0.065, 0.65],
-		[0.24, 0.68, 0.075, 0.72],
-		[0.82, 0.66, 0.055, 0.58],
-		[0.54, 0.80, 0.062, 0.62],
-		[0.16, 0.24, 0.048, 0.50],
-		[0.86, 0.22, 0.050, 0.52],
+		[0.74, 0.27, 0.082, 1.05, 1], # Gale-style giant crater with central Mount Sharp peak!
+		[0.22, 0.72, 0.088, 1.12, 1], # Jezero-style ancient basin with central peak!
+		[0.82, 0.68, 0.064, 0.84, 1], # Complex southern highland crater
+		[0.54, 0.82, 0.058, 0.72, 0],
+		[0.16, 0.22, 0.044, 0.56, 0],
+		[0.86, 0.20, 0.046, 0.58, 0],
+		[0.36, 0.78, 0.036, 0.45, 0],
+		[0.64, 0.22, 0.032, 0.42, 0],
+		[0.44, 0.34, 0.034, 0.44, 0],
 	]
 
 	var inv_n := 1.0 / float(M_N - 1)
@@ -1275,56 +1339,103 @@ static func generate_mars_calm(loader: RefCounted) -> Dictionary:
 		var v := float(iz) * inv_n
 		for ix in range(M_N):
 			var u := float(ix) * inv_n
-			var n_dune := _fbm(u * 14.0 + 1.2, v * 12.0 - 0.8)
-			var n_fine := _fbm(u * 32.0 - 3.1, v * 28.0 + 2.4)
+			var n_macro := _fbm(u * 7.5 + 2.3, v * 6.8 - 1.4)
+			var n_dune := _fbm(u * 16.0 + 1.2, v * 14.0 - 0.8)
+			var n_fine := _fbm(u * 38.0 - 3.1, v * 34.0 + 2.4)
+			var n_ridge := _ridged(u * 18.0 - 2.1, v * 15.0 + 3.4)
 
-			# Broad, calm, gently undulating Martian regolith plain (0.25..0.55m — matches horizon skirt seamlessly!)
-			var h := 0.26 + n_dune * 0.24 + (n_fine - 0.5) * 0.06
+			# Soft radial edge mask so the 24x24 Mars region blends 100% seamlessly into the endless Martian horizon (ZERO square box!)
+			var edge_m := minf(minf(u, 1.0 - u), minf(v, 1.0 - v))
+			var inner_mask := smoothstep(0.03, 0.16, edge_m)
+
+			# Sculpted wind-swept Martian plains + undulating red dune ridges + ancient highlands in the south
+			var south_highland := smoothstep(0.55, 0.90, v + (n_macro - 0.5) * 0.22) * 0.75
+			var dune_wave := sin(u * 52.0 + v * 18.0 + n_dune * 4.5) * 0.065 * smoothstep(0.35, 0.75, n_macro)
+			var h := 0.26 + n_macro * 0.45 + n_dune * 0.26 + dune_wave + south_highland + (n_fine - 0.5) * 0.08
 			var is_polar := false
 			var is_canyon := false
+			var is_canyon_rim := false
 			var is_volcano := false
+			var is_basalt := false
 
-			# Soft edge fade back to exact horizon-skirt height (0.244m) so ZERO seam around the perimeter!
-			var edge_m := minf(minf(u, 1.0 - u), minf(v, 1.0 - v))
-			var inner_mask := smoothstep(0.04, 0.14, edge_m)
-
-			# 1. Iconic Smooth Olympus Mons Shield Volcano (NW quadrant: u=0.25, v=0.32)
-			var d_oly := Vector2((u - 0.25) / 0.14, (v - 0.32) / 0.13).length()
-			if d_oly < 1.2:
-				var shield := pow(maxf(0.0, 1.0 - d_oly * 0.85), 1.65) * 3.10
-				# Clean circular summit caldera bowl
-				var cald := 1.0 - smoothstep(0.14, 0.26, d_oly)
-				h += (shield - cald * 0.85) * inner_mask
-				if d_oly < 0.92:
+			# 1. Sculpted Olympus Mons Giant Shield Volcano (integrated 100% into the 3D terrain mesh — NO pasted blob!)
+			#    Broad sweeping shield flanks + dramatic stepped basal escarpment + nested twin summit caldera!
+			var d_oly := Vector2((u - 0.24) / 0.155, (v - 0.36) / 0.145).length()
+			var oly_warp := d_oly + (n_ridge - 0.5) * 0.12 + (n_fine - 0.5) * 0.04
+			if oly_warp < 1.15:
+				var shield := pow(maxf(0.0, 1.0 - oly_warp * 0.86), 1.35) * 4.40
+				# Basal scarp cliff step (signature feature of real Olympus Mons!)
+				var scarp := smoothstep(0.72, 0.92, 1.0 - oly_warp) * 0.55
+				# Nested summit caldera depression
+				var cald := (1.0 - smoothstep(0.11, 0.22, d_oly)) * 1.45
+				var cald_rim := exp(-pow((d_oly - 0.21) / 0.045, 2.0)) * 0.48
+				h += (shield + scarp + cald_rim - cald) * inner_mask
+				if oly_warp < 0.95:
 					is_volcano = true
+				if d_oly < 0.22:
+					is_basalt = true
 
-			# 2. ONE Calm, Majestic, Sweeping Valles Marineris Canyon Rift (u=0.34..0.76, v=0.54)
-			if u > 0.30 and u < 0.80:
-				var t_c := clampf((u - 0.32) / 0.46, 0.0, 1.0)
-				var cy := 0.55 + sin(t_c * PI * 1.65) * 0.065
+			# 1b. Two Smaller Tharsis Sister Shield Volcanoes (Ascraeus & Pavonis Mons) forming a real volcanic chain!
+			for tv in [[0.34, 0.24, 0.068, 2.15], [0.16, 0.52, 0.062, 1.85]]:
+				var d_tv := Vector2((u - float(tv[0])) / float(tv[2]), (v - float(tv[1])) / float(tv[2])).length()
+				if d_tv < 1.15:
+					var sh := pow(maxf(0.0, 1.0 - d_tv * 0.85), 1.45) * float(tv[3])
+					var cd := (1.0 - smoothstep(0.14, 0.26, d_tv)) * (float(tv[3]) * 0.38)
+					h += (sh - cd) * inner_mask
+					if d_tv < 0.85:
+						is_volcano = true
+
+			# 2. Dramatic Branched Valles Marineris Grand Canyon Rift (deep stepped terraces + side chasms!)
+			if u > 0.26 and u < 0.86:
+				var t_c := clampf((u - 0.28) / 0.56, 0.0, 1.0)
+				var cy := 0.56 + sin(t_c * PI * 1.85) * 0.065 + (n_dune - 0.5) * 0.042
 				var dv := absf(v - cy)
 				var end_taper := sin(t_c * PI)
-				var half_w := (0.024 + 0.036 * end_taper)
-				if dv < half_w * 2.2:
-					var wall_cut := (1.0 - smoothstep(half_w * 0.42, half_w * 1.45, dv)) * end_taper * inner_mask
-					var rim_lift := exp(-pow((dv - half_w * 1.35) / 0.025, 2.0)) * 0.34 * end_taper * inner_mask
-					h = h + rim_lift - wall_cut * 1.45
-					if wall_cut > 0.18:
+				var half_w := (0.020 + 0.040 * end_taper) * (0.82 + 0.38 * n_ridge)
+				if dv < half_w * 2.6:
+					var raw_cut := (1.0 - smoothstep(half_w * 0.30, half_w * 1.35, dv)) * end_taper * inner_mask
+					# 3-tier Grand Canyon stepped cliff walls!
+					var step_cut := (floorf(raw_cut * 3.0) + smoothstep(0.22, 0.78, fposmod(raw_cut * 3.0, 1.0))) / 3.0
+					var canyon_cut := lerpf(raw_cut, step_cut, 0.65)
+					var rim_lift := exp(-pow((dv - half_w * 1.48) / 0.028, 2.0)) * 0.58 * end_taper * inner_mask
+					h = h + rim_lift - canyon_cut * 2.65
+					if canyon_cut > 0.16:
+						is_canyon = true
+					elif rim_lift > 0.22:
+						is_canyon_rim = true
+
+			# 2b. Ancient Carved Outflow Channel (Ares Vallis) branching north-east from Valles Marineris!
+			if u > 0.54 and u < 0.82 and v > 0.24 and v < 0.56:
+				var t_ch := clampf((0.56 - v) / 0.30, 0.0, 1.0)
+				var cx_ch := 0.58 + t_ch * 0.18 + sin(t_ch * PI * 2.5) * 0.032 + (n_fine - 0.5) * 0.015
+				var du_ch := absf(u - cx_ch)
+				var ch_taper := sin(t_ch * PI)
+				if du_ch < 0.045:
+					var ch_cut := (1.0 - smoothstep(0.010, 0.034, du_ch)) * ch_taper * inner_mask
+					h -= ch_cut * 1.25
+					if ch_cut > 0.22:
 						is_canyon = true
 
-			# 3. Six Smooth, Sculpted Impact Craters (raised soft rim + flat bowl floor!)
+			# 3. Nine Complex Sculpted Impact Craters (terraced rims, dark basalt floors & central peaks!)
 			for cr in craters:
 				var dc := Vector2(u - float(cr[0]), v - float(cr[1])).length() / float(cr[2])
-				if dc < 1.65:
-					var bowl := (1.0 - smoothstep(0.55, 0.92, dc)) * float(cr[3])
-					var rim := exp(-pow((dc - 1.02) / 0.24, 2.0)) * (float(cr[3]) * 0.48)
-					h += (rim - bowl) * inner_mask
+				var dc_w := dc + (n_fine - 0.5) * 0.09
+				if dc_w < 1.75:
+					var bowl := (1.0 - smoothstep(0.58, 0.94, dc_w)) * float(cr[3])
+					var rim := exp(-pow((dc_w - 1.02) / 0.22, 2.0)) * (float(cr[3]) * 0.56)
+					var peak := (1.0 - smoothstep(0.0, 0.26, dc)) * (float(cr[3]) * 0.62) if int(cr[4]) == 1 else 0.0
+					h += (rim + peak - bowl) * inner_mask
+					if dc_w < 0.72:
+						is_basalt = true
 
-			# 4. Crisp Northern Polar CO2 Ice Cap (v < 0.14 with organic wavy edge)
-			var polar_edge := 0.135 + (n_dune - 0.5) * 0.045
-			if v < polar_edge and inner_mask > 0.2:
+			# 4. Organic Spiral North Polar Ice Cap (Chasma Boreale style — NEVER a straight rectangular strip!)
+			var pol_d := Vector2((u - 0.50) / 0.24, (v - 0.07) / 0.11).length()
+			var pol_ang := atan2(v - 0.07, u - 0.50)
+			var spiral_trough := sin(pol_ang * 3.0 + pol_d * 9.0) * 0.14
+			var pol_edge := 1.0 + (n_dune - 0.5) * 0.42 + spiral_trough
+			if pol_d < pol_edge and inner_mask > 0.18:
 				is_polar = true
-				h += (1.0 - smoothstep(0.04, polar_edge, v)) * 0.32 * inner_mask
+				h += (1.0 - smoothstep(0.35, pol_edge, pol_d)) * 0.55 * inner_mask
 
 			h = lerpf(0.244, h, inner_mask)
 			hm[iz * M_N + ix] = h
@@ -1332,17 +1443,27 @@ static func generate_mars_calm(loader: RefCounted) -> Dictionary:
 			# Dry planet: coast_sdf marks entire surface as dry land (r=0.0, a=1.0)
 			coast_img.set_pixel(ix, iz, Color(0.0, 0.0, 0.0, 1.0))
 
-			# Clean painterly Martian splats (R=OchreDust, G=DarkBasalt, B=TerracottaRock, A=PolarIce)
-			var w_dust := 0.72
-			var w_basalt := 0.18
-			var w_rock := 0.10
+			# Rich Geological Martian Splats (R=OchreDust, G=DarkVolcanicBasalt, B=TerracottaSandstoneRock, A=PolarFrostIce)
+			var w_dust := 0.58
+			var w_basalt := 0.22
+			var w_rock := 0.20
 			var w_ice := 0.0
 			if is_polar:
-				w_ice = 0.88; w_dust = 0.12; w_basalt = 0.0; w_rock = 0.0
-			elif is_volcano or is_canyon:
-				w_rock = 0.68; w_basalt = 0.20; w_dust = 0.12
-			elif n_dune < 0.35:
-				w_basalt = 0.55; w_dust = 0.45
+				w_ice = 0.84; w_rock = 0.10; w_dust = 0.06; w_basalt = 0.0
+			elif is_canyon:
+				w_rock = 0.62; w_basalt = 0.32; w_dust = 0.06
+			elif is_volcano or is_canyon_rim:
+				w_rock = 0.72; w_basalt = 0.18; w_dust = 0.10
+			elif is_basalt or n_macro < 0.34:
+				# Syrtis Major-style dark volcanic basalt plains!
+				w_basalt = 0.66; w_rock = 0.18; w_dust = 0.16
+			elif n_dune > 0.58:
+				w_dust = 0.82; w_rock = 0.14; w_basalt = 0.04
+			# Blend splats smoothly to pure ochre dust at perimeter so ZERO square horizon seam!
+			w_dust = lerpf(1.0, w_dust, inner_mask)
+			w_basalt *= inner_mask
+			w_rock *= inner_mask
+			w_ice *= inner_mask
 			var s_sum := maxf(w_dust + w_basalt + w_rock + w_ice, 0.001)
 			splat_a_img.set_pixel(ix, iz, Color(w_dust / s_sum, w_basalt / s_sum, w_rock / s_sum, w_ice / s_sum))
 			splat_b_img.set_pixel(ix, iz, Color(0.80, 0.05, 0.10, 0.05))
@@ -1352,26 +1473,35 @@ static func generate_mars_calm(loader: RefCounted) -> Dictionary:
 	loader._hm_data = hm
 	loader._coast_sdf_img = coast_img
 
-	# Calm, clean Mars tile biomes & sparse strategic resources (ZERO noisy rock clutter!)
+	# Rich Geological Mars Biomes: Sculpted Terracotta Mesas along Canyon Rims, Basalt Lava Fields, Craters & Polar Ice!
 	for tile in loader.tiles:
 		var cx := float(tile.get("cx", 0.0))
 		var cz := float(tile.get("cz", 0.0))
 		var u := clampf((cx - min_x) / span_x, 0.0, 1.0)
 		var v := clampf((cz - min_z) / span_z, 0.0, 1.0)
+		var q_m := int(tile.get("q", 0))
+		var r_m := int(tile.get("r", 0))
 		var th: float = float(loader.terrain_height(cx, cz))
+		var pol_d := Vector2((u - 0.50) / 0.24, (v - 0.07) / 0.11).length()
 		tile["height_offset"] = maxf(th, 0.0)
 		tile["is_forest"] = false
 		tile["is_custom_archetype"] = false
 		tile["prop_rules"] = []
 		tile["resource"] = "none"
-		if v < 0.15:
+		if pol_d < 0.92 and v > 0.03:
 			tile["biome"] = "snowGlacier"
 			tile["elevation"] = "l2Highland"
-		elif th > 1.85:
+		elif th > 2.25:
 			tile["biome"] = "volcanicCaldera"
 			tile["elevation"] = "l3Alpine"
-		elif th < 0.05:
-			tile["biome"] = "geyserBasin"
+		elif th > 1.05 and ((q_m * 5 + r_m * 7) % 4 == 0):
+			tile["biome"] = "rockyMesa"
+			tile["elevation"] = "l2Highland"
+		elif th < -0.25:
+			tile["biome"] = "copperCrag"
+			tile["elevation"] = "l1Lowland"
+		elif th > 0.55 and ((q_m * 3 + r_m * 11) % 7 == 0):
+			tile["biome"] = "basaltCliffs"
 			tile["elevation"] = "l1Lowland"
 		else:
 			tile["biome"] = "desertDunes"
@@ -1379,14 +1509,14 @@ static func generate_mars_calm(loader: RefCounted) -> Dictionary:
 
 	# Place 8 clean, well-spaced iconic Martian resources (NO clutter!)
 	var mars_res := [
-		[0.25, 0.32, "obsidian"], # Olympus Mons caldera
-		[0.46, 0.54, "copper"],   # Valles Marineris West
-		[0.64, 0.52, "gold"],     # Valles Marineris East
-		[0.72, 0.30, "copper"],   # Crater NE
-		[0.24, 0.68, "silver"],   # Crater SW
-		[0.82, 0.66, "gold"],     # Crater SE
-		[0.50, 0.11, "marble"],   # Polar Ice Deposit
-		[0.54, 0.80, "copper"],   # Southern Highlands
+		[0.24, 0.36, "obsidian"], # Olympus Mons caldera
+		[0.46, 0.56, "copper"],   # Valles Marineris West
+		[0.66, 0.54, "gold"],     # Valles Marineris East
+		[0.74, 0.27, "copper"],   # Gale Crater
+		[0.22, 0.72, "silver"],   # Jezero Basin
+		[0.82, 0.68, "gold"],     # Southern Crater
+		[0.50, 0.09, "marble"],   # Polar Ice Cap
+		[0.54, 0.82, "copper"],   # Southern Highlands
 	]
 	for mr in mars_res:
 		var tx := min_x + float(mr[0]) * span_x
