@@ -5,7 +5,7 @@ extends RefCounted
 # and synchronized hex-tile biomes for EVERY Exoplanet, Rocky Planet, and Moon in the galaxy!
 # Zero two worlds ever share the same coastline, mountains, lakes, rivers, canyons, or craters.
 
-const GRID_N := 128
+const GRID_N := 192
 
 static func generate_for_loader(loader: RefCounted, profile: Dictionary) -> Dictionary:
 	if loader == null:
@@ -15,12 +15,54 @@ static func generate_for_loader(loader: RefCounted, profile: Dictionary) -> Dict
 	var theme_id := str(profile.get("theme_id", "GiantMushroomJungle"))
 	var body_id := str(profile.get("body_id", "kepler-442b"))
 
+	# Hardware-scaled large multi-continent Exoplanet grid (e.g., 72x44 = 3,168 hexes on iGPU, up to 112x68 on Epic dGPU!)
+	var target_w := clampi(int(profile.get("map_width", 72)), 36, 112)
+	var target_h := clampi(int(roundf(float(target_w) * 0.62)), 24, 68)
+	var hex_dx: float = sqrt(3.0) * float(loader.hex_radius)
+	var hex_dz: float = 1.5 * float(loader.hex_radius)
+	loader.width = target_w
+	loader.height = target_h
+	loader.offset_x = ((float(target_w) - 1.0) * 0.5 + 0.25) * hex_dx
+	loader.offset_z = ((float(target_h) - 1.0) * 0.5) * hex_dz
+	loader.tiles.clear()
+	loader.tile_map.clear()
+	for r_i in range(target_h):
+		for q_i in range(target_w):
+			var t_cx: float = hex_dx * (float(q_i) + (0.5 if (r_i & 1) != 0 else 0.0)) - float(loader.offset_x)
+			var t_cz: float = hex_dz * float(r_i) - float(loader.offset_z)
+			var td := {
+				"q": q_i, "r": r_i, "cx": t_cx, "cz": t_cz,
+				"biome": "ocean", "elevation": "l0Ocean", "resource": "none",
+				"height_offset": 0.0, "is_forest": false, "is_custom_archetype": false, "prop_rules": [],
+			}
+			loader.tiles.append(td)
+			loader.tile_map["%d,%d" % [q_i, r_i]] = td
+	var half_x: float = float(target_w) * hex_dx * 0.52
+	var half_z: float = float(target_h) * hex_dz * 0.53
+	loader.min_x = -half_x
+	loader.max_x = half_x
+	loader.min_z = -half_z
+	loader.max_z = half_z
+
 	var min_x: float = loader.min_x
 	var max_x: float = loader.max_x
 	var min_z: float = loader.min_z
 	var max_z: float = loader.max_z
 	var span_x := maxf(max_x - min_x, 1.0)
 	var span_z := maxf(max_z - min_z, 1.0)
+
+	# Generate 3-5 unique organic continental plates per planet (NEVER a single small round island!)
+	var cont_rng := RandomNumberGenerator.new()
+	cont_rng.seed = seed_val + 7711
+	var cont_count: int = 3 + (absi(seed_val) % 3) # 3, 4, or 5 continents!
+	var continents: Array = []
+	for ci in range(cont_count):
+		var c_u := (float(ci) + 0.5) / float(cont_count) + cont_rng.randf_range(-0.08, 0.08)
+		var c_v := cont_rng.randf_range(0.26, 0.74)
+		var c_ru := cont_rng.randf_range(0.14, 0.24)
+		var c_rv := cont_rng.randf_range(0.18, 0.30)
+		var c_rot := cont_rng.randf_range(-0.7, 0.7)
+		continents.append([clampf(c_u, 0.14, 0.86), c_v, c_ru, c_rv, cos(c_rot), sin(c_rot)])
 
 	# Deterministic per-planet phase offsets & rotation so NO TWO WORLDS EVER MATCH!
 	var ph1 := float((seed_val % 997)) * 0.0173
@@ -58,14 +100,27 @@ static func generate_for_loader(loader: RefCounted, profile: Dictionary) -> Dict
 			var vx := float(ix) * inv_n
 			var wx := min_x + vx * span_x
 
-			# Rotated planet-local coordinates for unique macro continent orientation
-			var rx := wx * ca - wz * sa
-			var rz := wx * sa + wz * ca
-			var rad := sqrt((rx / (max_rad * 1.08)) * (rx / (max_rad * 1.08)) + (rz / (max_rad * 0.94)) * (rz / (max_rad * 0.94)))
+			# Normalized (u, v) multi-continent tectonic field (3-5 full continents + island chains!)
+			var n_macro := _fbm(vx * 7.5 + ph1, vz * 5.2 - ph2)
+			var n_mid := _fbm(vx * 16.5 - ph2, vz * 11.8 + ph3)
+			var n_ridge := _ridged(vx * 14.0 + ph3, vz * 10.5 - ph1)
+			var warp_u := (n_macro - 0.5) * 0.10 + (n_mid - 0.5) * 0.04
+			var warp_v := (_fbm(vx * 8.2 - ph3, vz * 6.0 + ph1) - 0.5) * 0.10
+			var wu := vx + warp_u
+			var wv := vz + warp_v
 
-			var n_macro := _fbm(rx * 0.048 + ph1, rz * 0.048 - ph2)
-			var n_mid := _fbm(rx * 0.115 - ph2, rz * 0.115 + ph3)
-			var n_ridge := _ridged(rx * 0.095 + ph3, rz * 0.095 - ph1)
+			var plate_field := -1.5
+			for c_plate in continents:
+				var du := wu - float(c_plate[0])
+				var dv := wv - float(c_plate[1])
+				var ru_rot := du * float(c_plate[4]) - dv * float(c_plate[5])
+				var rv_rot := du * float(c_plate[5]) + dv * float(c_plate[4])
+				var d_el := sqrt((ru_rot / float(c_plate[2])) ** 2 + (rv_rot / float(c_plate[3])) ** 2)
+				plate_field = maxf(plate_field, 1.0 - d_el)
+			# Soft ocean border around the planet edges
+			var edge_fade := minf(minf(vx, 1.0 - vx), minf(vz, 1.0 - vz))
+			if edge_fade < 0.06:
+				plate_field -= (0.06 - edge_fade) * 14.0
 
 			var land_field := 0.0
 			var h := -2.8
@@ -73,91 +128,71 @@ static func generate_for_loader(loader: RefCounted, profile: Dictionary) -> Dict
 			var is_lake := false
 
 			if is_atoll:
-				# Ring-shaped Coral Atoll & Karst Archipelago with deep central sapphire lagoon!
-				var ring_d := absf(rad - 0.62)
-				var gap := clampf(absf(atan2(rz, rx) - (ph1 - 3.14)) * 0.9, 0.0, 1.0)
-				land_field = (0.28 - ring_d) * 2.4 + (n_macro - 0.5) * 0.72 + (n_mid - 0.5) * 0.30
-				if gap < 0.25:
-					land_field -= (0.25 - gap) * 1.8
-				# Outer satellite islets
-				var outer_islet := 0.24 - absf(rad - 1.02) + (n_mid - 0.5) * 0.62
-				land_field = maxf(land_field, outer_islet * 1.15)
+				# Multi-Atoll Karst Archipelago across the full planet!
+				land_field = plate_field + (n_mid - 0.5) * 0.65
+				if plate_field > 0.28 and plate_field < 0.68:
+					# Hollow out sparkling turquoise atoll lagoons inside larger rings
+					var lag := smoothstep(0.32, 0.58, plate_field) * (1.0 - smoothstep(0.58, 0.80, plate_field))
+					land_field -= lag * 0.72
 				if land_field > 0.0:
-					h = 0.22 + pow(clampf(land_field, 0.0, 1.5), 1.35) * 2.4 + pow(n_ridge, 2.2) * 2.2 * clampf(land_field * 2.0, 0.0, 1.0)
+					h = 0.22 + pow(clampf(land_field, 0.0, 1.5), 1.25) * 2.1 + pow(n_ridge, 2.2) * 2.0 * clampf(land_field * 2.0, 0.0, 1.0)
 				else:
 					h = maxf(-3.6, land_field * 4.5 - 0.18)
 			elif is_delta:
-				# Braided Emerald Mangrove Delta: lush fragmented river islands & winding lagoon channels!
-				var env := clampf(1.12 - rad, -1.0, 1.0)
-				var channel_wave := absf(sin(rx * 0.14 + n_macro * 3.8 + ph1))
-				var channel_wave2 := absf(cos(rz * 0.13 - n_mid * 3.2 + ph2))
-				var channel_cut := smoothstep(0.08, 0.28, minf(channel_wave, channel_wave2))
-				land_field = env + (n_macro - 0.5) * 0.55 - (1.0 - channel_cut) * 0.78
+				# Braided Emerald Mangrove Continents & winding river deltas!
+				var channel_wave := absf(sin(vx * 18.0 + n_macro * 3.8 + ph1))
+				var channel_wave2 := absf(cos(vz * 14.0 - n_mid * 3.2 + ph2))
+				var channel_cut := smoothstep(0.06, 0.24, minf(channel_wave, channel_wave2))
+				land_field = plate_field + (n_macro - 0.5) * 0.35 - (1.0 - channel_cut) * 0.58
 				if land_field > 0.0:
-					h = 0.16 + clampf(land_field, 0.0, 1.2) * 0.85 + n_ridge * 0.65 * smoothstep(0.45, 0.95, land_field)
+					h = 0.18 + clampf(land_field, 0.0, 1.2) * 0.95 + n_ridge * 0.75 * smoothstep(0.40, 0.95, land_field)
 				else:
 					h = maxf(-2.6, land_field * 2.8 - 0.15)
-					if env > 0.15:
+					if plate_field > 0.12:
 						river_mask = clampf(1.0 - channel_cut, 0.0, 1.0)
 			elif is_canyon:
-				# Horseshoe-Bend Terracotta Canyon: high flat-topped red mesas carved by deep winding blue gorge!
-				land_field = (1.06 - rad) + (n_macro - 0.5) * 0.52 + (n_mid - 0.5) * 0.18
-				var riv_x := sin(rz * riv_freq + ph2) * riv_amp + riv_off
-				var riv_d := absf(rx - riv_x)
+				# Multi-Continent Terracotta Canyon Worlds with winding blue gorges!
+				land_field = plate_field + (n_mid - 0.5) * 0.26
+				var riv_v := 0.50 + sin(vx * 9.5 + ph2) * 0.18
+				var riv_d := absf(vz - riv_v)
 				if land_field > 0.0:
-					# Stratified flat-topped mesa plateau
 					var raw_p := clampf(land_field * 1.45 + n_mid * 0.45, 0.0, 1.6)
 					var plateau := floorf(raw_p * 3.0) / 3.0 + smoothstep(0.15, 0.85, fposmod(raw_p * 3.0, 1.0)) / 3.0
-					h = 0.45 + plateau * 2.45 + n_ridge * 0.35
-					# Deep steep-walled canyon gorge along the river curve!
-					var gorge := 1.0 - smoothstep(1.6, 5.2, riv_d)
-					var bed := 1.0 - smoothstep(0.9, 2.2, riv_d)
-					h = lerpf(h, 0.25, gorge * 0.88)
-					h = lerpf(h, -0.65, bed)
+					h = 0.42 + plateau * 2.35 + n_ridge * 0.35
+					var gorge := 1.0 - smoothstep(0.012, 0.042, riv_d)
+					var bed := 1.0 - smoothstep(0.006, 0.018, riv_d)
+					h = lerpf(h, 0.24, gorge * 0.86)
+					h = lerpf(h, -0.58, bed)
 					river_mask = bed
 				else:
 					h = maxf(-3.4, land_field * 4.2 - 0.20)
 			elif is_terrace:
-				# Iris Mirror Blossom Terraces: genuine 3D stepped terraces + shimmering shallow pools!
-				land_field = (1.08 - rad) + (n_macro - 0.5) * 0.56 + (n_mid - 0.5) * 0.16
+				# Multi-Continent Iris Mirror Blossom Terraces!
+				land_field = plate_field + (n_mid - 0.5) * 0.22
 				if land_field > 0.0:
-					var raw_h := clampf(land_field * 1.55 + n_mid * 0.42, 0.0, 1.8)
-					# Crisp 6-tier smooth diorama terraces!
+					var raw_h := clampf(land_field * 1.50 + n_mid * 0.40, 0.0, 1.8)
 					var tiers := 6.0
 					var st_f := raw_h * tiers
 					var stepped := (floorf(st_f) + smoothstep(0.32, 0.68, fposmod(st_f, 1.0))) / tiers
-					h = 0.26 + stepped * 2.65
-					# Shimmering mirror terrace stream
-					var riv_x := sin(rz * riv_freq + ph1) * (riv_amp * 0.75) + riv_off
-					var bed := 1.0 - smoothstep(0.75, 1.85, absf(rx - riv_x))
+					h = 0.26 + stepped * 2.45
+					var riv_v := 0.48 + sin(vx * 11.0 + ph1) * 0.16
+					var bed := 1.0 - smoothstep(0.006, 0.016, absf(vz - riv_v))
 					if bed > 0.05:
-						h = lerpf(h, -0.42, bed)
+						h = lerpf(h, -0.40, bed)
 						river_mask = bed
 				else:
 					h = maxf(-3.2, land_field * 3.8 - 0.18)
 			else:
-				# Unique Organic Continent + Secondary Island + Central Alpine Lake + Meandering S-River!
-				var secondary_rad := sqrt(((rx - max_rad * 0.78) / (max_rad * 0.36)) ** 2 + ((rz - max_rad * 0.24) / (max_rad * 0.48)) ** 2)
-				var main_l := (1.02 - rad) + (n_macro - 0.5) * 0.64 + (n_mid - 0.5) * 0.22
-				var sec_l := (0.88 - secondary_rad) + (n_mid - 0.5) * 0.48
-				land_field = maxf(main_l, sec_l)
-
+				# Full Multi-Continent Exoplanet: 3-5 continents, mountain spines, inland lakes & meandering rivers!
+				land_field = plate_field + (n_mid - 0.5) * 0.34
 				if land_field > 0.0:
-					var mtn_zone := smoothstep(0.42, 0.92, n_macro * 0.7 + (1.0 - rad) * 0.45)
-					h = 0.24 + land_field * 0.82 + pow(n_ridge, 1.45) * 2.85 * mtn_zone
-					# Grand Central Inland Lake on lake worlds & lush worlds
-					var lake_rad := sqrt(((rx + max_rad * 0.12) / (max_rad * 0.24)) ** 2 + ((rz + max_rad * 0.18) / (max_rad * 0.19)) ** 2)
-					if is_lake_world or (seed_val % 3 == 0):
-						var lk := 1.0 - smoothstep(0.55, 1.02, lake_rad + (n_mid - 0.5) * 0.32)
-						if lk > 0.05:
-							h = lerpf(h, -0.78, lk)
-							if lk > 0.45:
-								is_lake = true
-					# Winding S-meander river
-					var riv_x := sin(rz * riv_freq + ph3) * riv_amp + riv_off
-					var bed := 1.0 - smoothstep(0.70, 1.95, absf(rx - riv_x))
+					var mtn_zone := smoothstep(0.38, 0.88, land_field * 0.95 + n_macro * 0.45)
+					h = 0.22 + land_field * 0.88 + pow(n_ridge, 1.55) * 2.55 * mtn_zone
+					# Winding continental river channels
+					var riv_v := 0.46 + sin(vx * 10.5 + ph3) * 0.20
+					var bed := 1.0 - smoothstep(0.005, 0.015, absf(vz - riv_v))
 					if bed > 0.02 and land_field > 0.08:
-						h = lerpf(h, -0.58, bed)
+						h = lerpf(h, -0.48, bed)
 						river_mask = bed
 				else:
 					h = maxf(-3.6, land_field * 4.2 - 0.18)
@@ -219,6 +254,21 @@ static func generate_for_loader(loader: RefCounted, profile: Dictionary) -> Dict
 			splat_a_img.set_pixel(ix, iz, Color(w_grass / sa_sum, w_forest / sa_sum, w_rock / sa_sum, w_snow / sa_sum))
 			splat_b_img.set_pixel(ix, iz, Color(w_sand / sb_sum, w_swamp / sb_sum, w_wheat / sb_sum, w_pebble / sb_sum))
 
+	# 2-pass coastal Laplacian smoothing (eliminates jagged sawtooth shorelines!)
+	var hm_s := PackedFloat32Array()
+	hm_s.resize(GRID_N * GRID_N)
+	for _sp in range(2):
+		for iz in range(1, GRID_N - 1):
+			var ro := iz * GRID_N
+			for ix in range(1, GRID_N - 1):
+				var idx := ro + ix
+				var hc := hm[idx]
+				hm_s[idx] = (hc * 0.44 + (hm[idx - 1] + hm[idx + 1] + hm[idx - GRID_N] + hm[idx + GRID_N]) * 0.14) if absf(hc) < 0.75 else hc
+		for iz in range(1, GRID_N - 1):
+			var ro := iz * GRID_N
+			for ix in range(1, GRID_N - 1):
+				hm[ro + ix] = hm_s[ro + ix]
+
 	# Build crisp 3D ArrayMesh with smooth per-vertex normals & UV0
 	var mesh := _build_terrain_mesh(hm, GRID_N, min_x, max_x, min_z, max_z)
 
@@ -256,8 +306,9 @@ static func generate_for_loader(loader: RefCounted, profile: Dictionary) -> Dict
 				tile["biome"] = "wildflowerMeadow"
 				tile["elevation"] = "l1Lowland"
 
+	_sync_tile_labels(loader)
 	var elapsed_ms := Time.get_ticks_msec() - t0
-	print("[Civitas3] Live 3D Procedural Terrain generated for '%s' (%s) in %d ms (100%% unique seed=%d)" % [body_id, theme_id, elapsed_ms, seed_val])
+	print("[Civitas3] Live 3D Multi-Continent Exoplanet generated for '%s' (%dx%d, %d continents, %s) in %d ms (seed=%d)" % [body_id, target_w, target_h, cont_count, theme_id, elapsed_ms, seed_val])
 
 	return {
 		"mesh": mesh,

@@ -707,6 +707,8 @@ func _reload_surface_blueprint_atomic(planet_key: String, style_key: String, exp
 	if planet_key == "kepler":
 		var exo_id := _active_planet_body_id if not _active_planet_body_id.is_empty() else "kepler-442b"
 		next_exo_profile = ExoplanetIdentityGeneratorScript.build_profile(exo_id, _active_planet_display_name)
+		var hw_max_w: int = int(_galaxy_layer.hardware_profile.get("max_exoplanet_map_size", 72)) if _galaxy_layer else 72
+		next_exo_profile["map_width"] = 36 if _active_planet_is_moon else hw_max_w
 
 	var same_body_identity: bool = (planet_key == _active_planet) and (_active_planet_body_id == _last_loaded_body_id)
 	var same_exo_identity: bool = (planet_key != "kepler") or (str(next_exo_profile.get("body_id", "")) == str(_active_exo_profile.get("body_id", "")))

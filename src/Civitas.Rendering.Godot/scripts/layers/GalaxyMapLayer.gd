@@ -198,39 +198,39 @@ func _detect_hardware_profile() -> Dictionary:
 	var galaxy_radius := 38.0 * GALAXY_SPREAD_MULT
 	if is_software_gpu or threads <= 2 or ram_gib < 6:
 		tier = "Minimal"
-		target_systems = 8
+		target_systems = 6
 		max_planets_per_sys = 3
-		pregen_target = 4
-		max_map_size = 12
-		galaxy_radius = 36.0 * GALAXY_SPREAD_MULT
-	elif (threads >= 16 and ram_gib >= 32 and is_discrete) or (threads >= 24 and ram_gib >= 32):
+		pregen_target = 3
+		max_map_size = 40
+		galaxy_radius = 32.0 * GALAXY_SPREAD_MULT
+	elif (threads >= 16 and ram_gib >= 32 and is_discrete):
 		tier = "Epic"
-		target_systems = 72
+		target_systems = 60
 		max_planets_per_sys = 8
-		pregen_target = 24
-		max_map_size = 24
-		galaxy_radius = 58.0 * GALAXY_SPREAD_MULT
-	elif (threads >= 12 and ram_gib >= 16) or (threads >= 8 and ram_gib >= 16 and is_discrete):
+		pregen_target = 20
+		max_map_size = 112
+		galaxy_radius = 56.0 * GALAXY_SPREAD_MULT
+	elif (threads >= 8 and ram_gib >= 16 and is_discrete):
 		tier = "Grand"
-		target_systems = 54
-		max_planets_per_sys = 7
-		pregen_target = 18
-		max_map_size = 24
-		galaxy_radius = 53.0 * GALAXY_SPREAD_MULT
-	elif (threads >= 6 and ram_gib >= 8) or (threads >= 4 and ram_gib >= 8 and is_discrete):
-		tier = "Standard"
 		target_systems = 36
+		max_planets_per_sys = 7
+		pregen_target = 14
+		max_map_size = 96
+		galaxy_radius = 50.0 * GALAXY_SPREAD_MULT
+	elif (threads >= 6 and ram_gib >= 12):
+		tier = "Standard"
+		target_systems = 18
 		max_planets_per_sys = 6
-		pregen_target = 12
-		max_map_size = 24
-		galaxy_radius = 48.0 * GALAXY_SPREAD_MULT
+		pregen_target = 8
+		max_map_size = 72
+		galaxy_radius = 42.0 * GALAXY_SPREAD_MULT
 	else:
 		tier = "Compact"
-		target_systems = 16
+		target_systems = 10
 		max_planets_per_sys = 4
-		pregen_target = 6
-		max_map_size = 12
-		galaxy_radius = 42.0 * GALAXY_SPREAD_MULT
+		pregen_target = 5
+		max_map_size = 56
+		galaxy_radius = 36.0 * GALAXY_SPREAD_MULT
 
 	_pan_limit_x = galaxy_radius * 0.85
 	_pan_limit_z = galaxy_radius * 0.62
