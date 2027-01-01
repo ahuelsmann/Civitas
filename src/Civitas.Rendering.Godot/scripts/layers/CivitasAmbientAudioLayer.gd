@@ -52,9 +52,10 @@ var _thunder_intensity: float = 0.0
 var _thunder_pan: float = 0.0
 var _thunder_age: float = 0.0
 
-# Sparse birdsong state (natural 4.5s - 12.0s quiet pauses between varied chirps!)
-var _bird_cooldown: float = 3.2
+# Varied 5-species birdsong state (Blackbird, Cuckoo, Finch, Seagull, Wood Dove)
+var _bird_cooldown: float = 1.6
 var _bird_active: bool = false
+var _bird_species: int = 0
 var _bird_time: float = 0.0
 var _bird_duration: float = 0.24
 var _bird_base_freq: float = 2400.0
@@ -64,14 +65,32 @@ var _bird_note_gap: float = 0.0
 var _bird_pan: float = 0.0
 var _bird_phase: float = 0.0
 
-# Sparse nocturnal cricket shimmer state
-var _cricket_cooldown: float = 2.8
+# Dual-voice meadow cricket & cicada chirping (warm summer meadows by day + rich chorus by night!)
+var _cricket_cooldown: float = 1.4
 var _cricket_active: bool = false
 var _cricket_time: float = 0.0
-var _cricket_duration: float = 0.65
-var _cricket_freq: float = 3850.0
+var _cricket_duration: float = 0.72
+var _cricket_freq: float = 3950.0
+var _cricket_pulse_hz: float = 22.0
 var _cricket_pan: float = 0.0
 var _cricket_phase: float = 0.0
+
+var _cricket2_cooldown: float = 3.2
+var _cricket2_active: bool = false
+var _cricket2_time: float = 0.0
+var _cricket2_duration: float = 0.55
+var _cricket2_freq: float = 4380.0
+var _cricket2_pan: float = 0.0
+var _cricket2_phase: float = 0.0
+
+# Distant nocturnal owl hoot ("hu-huuu")
+var _owl_cooldown: float = 7.5
+var _owl_active: bool = false
+var _owl_time: float = 0.0
+var _owl_phase: float = 0.0
+var _owl_pan: float = 0.0
+var _lp_wave: float = 0.0
+var _lp_leaves: float = 0.0
 
 # Evolving deep-space pad chord state
 var _chord_index: int = 0
@@ -236,37 +255,58 @@ func update(delta: float) -> void:
 		var out_l := 0.0
 		var out_r := 0.0
 
-		# 1. Surface (Erde / Kepler): gentle breathing breeze + sparse birds/crickets + distant river + rain
+		# 1. Surface (Erde / Kepler): living, varied nature soundscape!
+		#    Breathing ocean waves, rustling foliage gusts, bubbling river, 5 bird species,
+		#    dual-voice meadow crickets (day & night!), distant nocturnal owls, rain & thunder!
 		if _w_earth > 0.005:
-			# Slow breathing wind envelope with quiet lulls (never constant drone!)
-			var breeze_lfo := 0.35 + 0.65 * pow(0.5 + 0.5 * sin(_sample_clock * 0.29 + sin(_sample_clock * 0.11) * 1.4), 1.8)
-			_lp_wind += (white - _lp_wind) * 0.045
-			_lp_wind2 += (_lp_wind - _lp_wind2) * 0.08
-			var wind := _lp_wind2 * breeze_lfo * 0.24
+			# Soft breathing wind & rustling leaves (stereo shifting gusts, quiet lulls — NEVER a flat drone!)
+			var breeze_lfo := 0.20 + 0.80 * pow(0.5 + 0.5 * sin(_sample_clock * 0.23 + sin(_sample_clock * 0.09) * 1.6), 2.1)
+			_lp_wind += (white - _lp_wind) * 0.042
+			_lp_wind2 += (_lp_wind - _lp_wind2) * 0.075
+			var wind := _lp_wind2 * breeze_lfo * 0.16
 
-			# Very soft distant river murmur (mid-band gentle texture)
+			# Rolling distant ocean surf swells (slow 8-10s stereo wave rhythm!)
+			var wave_cycle := pow(0.5 + 0.5 * sin(_sample_clock * 0.68 + sin(_sample_clock * 0.17) * 1.2), 2.6)
+			_lp_wave += (white - _lp_wave) * 0.095
+			var wave_sig := _lp_wave * wave_cycle * 0.15 * (1.0 - _w_rain * 0.5)
+			var wave_pan := sin(_sample_clock * 0.19) * 0.42
+			var wave_l := wave_sig * (0.55 - wave_pan * 0.40)
+			var wave_r := wave_sig * (0.55 + wave_pan * 0.40)
+
+			# Gentle rustling leaves & sparkling brook murmur (high-mid organic texture)
+			_lp_leaves += (white - _lp_leaves) * 0.26
+			var leaves_bp := (_lp_leaves - _lp_wind) * pow(breeze_lfo, 1.4) * 0.055
 			_lp_river += (white - _lp_river) * 0.18
 			var river_hp := _lp_river - _lp_wind
-			var river_lfo := 0.55 + 0.45 * sin(_sample_clock * 0.19 + 1.1)
-			var river := river_hp * river_lfo * 0.055 * (1.0 - _w_rain * 0.4)
+			var river_lfo := 0.45 + 0.55 * sin(_sample_clock * 0.37 + sin(_sample_clock * 0.83) * 0.8)
+			var river := river_hp * river_lfo * 0.052 * (1.0 - _w_rain * 0.4)
 
-			# Sparse varied birdsong (day & sunset, quiet when raining/storming)
+			# Varied 5-species birdsong (day & sunset, quiet when raining/storming)
 			var bird_l := 0.0
 			var bird_r := 0.0
-			var bird_allowed := (1.0 - _w_night) * (1.0 - _w_rain * 0.85)
+			var bird_allowed := (1.0 - _w_night * 0.92) * (1.0 - _w_rain * 0.85)
 			if bird_allowed > 0.05:
 				var b_sample := _step_birdsong(dt_sample) * bird_allowed
-				bird_l = b_sample * (0.5 - _bird_pan * 0.38)
-				bird_r = b_sample * (0.5 + _bird_pan * 0.38)
+				bird_l = b_sample * (0.5 - _bird_pan * 0.42)
+				bird_r = b_sample * (0.5 + _bird_pan * 0.42)
 
-			# Sparse soft nocturnal cricket shimmer (night only, quiet when storming)
+			# Dual-voice warm cricket & cicada chirping (gentle summer meadows by day, rich chorus at sunset/night!)
 			var crik_l := 0.0
 			var crik_r := 0.0
-			var crik_allowed := _w_night * (1.0 - _w_storm * 0.9)
+			var crik_allowed := lerpf(0.52, 1.0, _w_night) * (1.0 - _w_rain * 0.80) * (1.0 - _w_storm * 0.95)
 			if crik_allowed > 0.05:
-				var c_sample := _step_cricket(dt_sample) * crik_allowed
-				crik_l = c_sample * (0.5 - _cricket_pan * 0.35)
-				crik_r = c_sample * (0.5 + _cricket_pan * 0.35)
+				var c1 := _step_cricket(dt_sample) * crik_allowed
+				var c2 := _step_cricket2(dt_sample) * crik_allowed
+				crik_l = c1 * (0.5 - _cricket_pan * 0.42) + c2 * (0.5 - _cricket2_pan * 0.42)
+				crik_r = c1 * (0.5 + _cricket_pan * 0.42) + c2 * (0.5 + _cricket2_pan * 0.42)
+
+			# Distant nocturnal owl hoot (night only, calm weather)
+			var owl_l := 0.0
+			var owl_r := 0.0
+			if _w_night > 0.25 and _w_storm < 0.35:
+				var o_sig := _step_owl(dt_sample) * _w_night
+				owl_l = o_sig * (0.5 - _owl_pan * 0.45)
+				owl_r = o_sig * (0.5 + _owl_pan * 0.45)
 
 			# Gentle rain pattering & subtle distant storm rumble
 			var rain_sig := 0.0
@@ -298,8 +338,8 @@ func update(delta: float) -> void:
 				th_l = th_sig * (0.55 - _thunder_pan * 0.35)
 				th_r = th_sig * (0.55 + _thunder_pan * 0.35)
 
-			out_l += (wind * 0.92 + river * 1.06 + bird_l + crik_l + rain_sig * 0.96 + th_l) * _w_earth
-			out_r += (wind * 1.08 + river * 0.94 + bird_r + crik_r + rain_sig * 1.04 + th_r) * _w_earth
+			out_l += (wind * 0.90 + wave_l + leaves_bp * 1.10 + river * 1.05 + bird_l + crik_l + owl_l + rain_sig * 0.96 + th_l) * _w_earth
+			out_r += (wind * 1.10 + wave_r + leaves_bp * 0.90 + river * 0.95 + bird_r + crik_r + owl_r + rain_sig * 1.04 + th_r) * _w_earth
 
 		# 2. Surface (Mars): deep, subtle low Martian desert wind whisper with quiet lulls
 		if _w_mars > 0.005:
@@ -341,9 +381,16 @@ func _step_birdsong(dt: float) -> float:
 			return 0.0
 		_bird_cooldown -= dt
 		if _bird_cooldown <= 0.0:
-			_bird_notes_left = _rng.randi_range(1, 3)
-			_bird_pan = _rng.randf_range(-0.85, 0.85)
-			_bird_base_freq = _rng.randf_range(1950.0, 3150.0)
+			# Pick one of 5 distinct natural bird species!
+			# 0=Blackbird melody, 1=Cuckoo 2-tone, 2=Finch trill, 3=Distant Seagull, 4=Warm Wood Dove coo
+			_bird_species = _rng.randi_range(0, 4)
+			_bird_pan = _rng.randf_range(-0.90, 0.90)
+			match _bird_species:
+				0: _bird_notes_left = _rng.randi_range(3, 5); _bird_base_freq = _rng.randf_range(2050.0, 2750.0)
+				1: _bird_notes_left = 2; _bird_base_freq = 760.0 # Classic soft Cuckoo ("ku-kuck")
+				2: _bird_notes_left = _rng.randi_range(3, 6); _bird_base_freq = _rng.randf_range(3100.0, 3850.0)
+				3: _bird_notes_left = _rng.randi_range(1, 2); _bird_base_freq = _rng.randf_range(1550.0, 1950.0)
+				4: _bird_notes_left = 3; _bird_base_freq = 440.0 # Soft forest dove coo
 			_start_bird_note()
 		return 0.0
 
@@ -353,24 +400,45 @@ func _step_birdsong(dt: float) -> float:
 		_bird_active = false
 		_bird_notes_left -= 1
 		if _bird_notes_left > 0:
-			_bird_note_gap = _rng.randf_range(0.06, 0.16)
+			_bird_note_gap = 0.22 if _bird_species == 1 else (_rng.randf_range(0.05, 0.14) if _bird_species != 4 else 0.18)
 		else:
-			# Long natural quiet pause (4.5s to 11.5s) so birdsong is sparse & never repetitive
-			_bird_cooldown = _rng.randf_range(4.5, 11.5)
+			_bird_cooldown = _rng.randf_range(1.8, 5.4)
 		return 0.0
 
-	var env := sin(u * PI) * (1.0 - 0.25 * u)
+	var env := sin(u * PI) * (1.0 - 0.20 * u)
 	var freq := _bird_base_freq + _bird_sweep * sin(u * PI * 1.15)
+	if _bird_species == 2:
+		freq += sin(_bird_time * TAU * 28.0) * 180.0 # Finch trill vibrato
+	elif _bird_species == 3:
+		freq = _bird_base_freq * (1.0 - 0.28 * u) # Distant falling seagull call
 	_bird_phase = fmod(_bird_phase + freq * dt, 1.0)
-	return sin(_bird_phase * TAU) * env * 0.055
+	var gain := 0.048 if _bird_species == 1 or _bird_species == 4 else 0.056
+	return (sin(_bird_phase * TAU) * 0.82 + sin(_bird_phase * TAU * 2.0) * 0.14) * env * gain
 
 
 func _start_bird_note() -> void:
 	_bird_active = true
 	_bird_time = 0.0
-	_bird_duration = _rng.randf_range(0.11, 0.24)
-	_bird_base_freq = clampf(_bird_base_freq + _rng.randf_range(-240.0, 260.0), 1750.0, 3400.0)
-	_bird_sweep = _rng.randf_range(-420.0, 580.0)
+	match _bird_species:
+		1: # Cuckoo: high note then minor third lower!
+			_bird_duration = 0.16 if _bird_notes_left == 2 else 0.22
+			_bird_base_freq = 760.0 if _bird_notes_left == 2 else 620.0
+			_bird_sweep = -25.0
+		2: # Finch trill
+			_bird_duration = _rng.randf_range(0.07, 0.12)
+			_bird_base_freq = clampf(_bird_base_freq + _rng.randf_range(-220.0, 220.0), 2900.0, 4100.0)
+			_bird_sweep = _rng.randf_range(-260.0, 320.0)
+		3: # Distant seagull
+			_bird_duration = _rng.randf_range(0.32, 0.48)
+			_bird_sweep = -320.0
+		4: # Wood dove
+			_bird_duration = 0.20 if _bird_notes_left != 2 else 0.32
+			_bird_base_freq = 440.0 if _bird_notes_left != 1 else 390.0
+			_bird_sweep = 35.0
+		_: # Blackbird melodious phrase
+			_bird_duration = _rng.randf_range(0.13, 0.26)
+			_bird_base_freq = clampf(_bird_base_freq + _rng.randf_range(-320.0, 360.0), 1750.0, 3300.0)
+			_bird_sweep = _rng.randf_range(-420.0, 560.0)
 
 
 func _step_cricket(dt: float) -> float:
@@ -379,22 +447,73 @@ func _step_cricket(dt: float) -> float:
 		if _cricket_cooldown <= 0.0:
 			_cricket_active = true
 			_cricket_time = 0.0
-			_cricket_duration = _rng.randf_range(0.45, 0.85)
-			_cricket_freq = _rng.randf_range(3550.0, 4250.0)
-			_cricket_pan = _rng.randf_range(-0.8, 0.8)
+			_cricket_duration = _rng.randf_range(0.55, 1.15)
+			_cricket_freq = _rng.randf_range(3750.0, 4350.0)
+			_cricket_pulse_hz = _rng.randf_range(19.0, 27.0)
+			_cricket_pan = _rng.randf_range(-0.88, 0.88)
 		return 0.0
 
 	_cricket_time += dt
 	var u := _cricket_time / maxf(_cricket_duration, 0.05)
 	if u >= 1.0:
 		_cricket_active = false
-		_cricket_cooldown = _rng.randf_range(3.8, 9.5)
+		_cricket_cooldown = _rng.randf_range(1.2, 3.8)
 		return 0.0
 
 	var env := sin(u * PI)
-	var pulse := maxf(0.0, sin(_cricket_time * TAU * 18.0))
+	var pulse := pow(maxf(0.0, sin(_cricket_time * TAU * _cricket_pulse_hz)), 1.6)
 	_cricket_phase = fmod(_cricket_phase + _cricket_freq * dt, 1.0)
-	return sin(_cricket_phase * TAU) * env * pulse * 0.028
+	return sin(_cricket_phase * TAU) * env * pulse * 0.036
+
+
+func _step_cricket2(dt: float) -> float:
+	if not _cricket2_active:
+		_cricket2_cooldown -= dt
+		if _cricket2_cooldown <= 0.0:
+			_cricket2_active = true
+			_cricket2_time = 0.0
+			_cricket2_duration = _rng.randf_range(0.38, 0.82)
+			_cricket2_freq = _rng.randf_range(4250.0, 4850.0)
+			_cricket2_pan = _rng.randf_range(-0.88, 0.88)
+		return 0.0
+
+	_cricket2_time += dt
+	var u := _cricket2_time / maxf(_cricket2_duration, 0.05)
+	if u >= 1.0:
+		_cricket2_active = false
+		_cricket2_cooldown = _rng.randf_range(1.8, 5.2)
+		return 0.0
+
+	var env := sin(u * PI)
+	var pulse := pow(maxf(0.0, sin(_cricket2_time * TAU * 31.0)), 1.8)
+	_cricket2_phase = fmod(_cricket2_phase + _cricket2_freq * dt, 1.0)
+	return sin(_cricket2_phase * TAU) * env * pulse * 0.024
+
+
+func _step_owl(dt: float) -> float:
+	if not _owl_active:
+		_owl_cooldown -= dt
+		if _owl_cooldown <= 0.0:
+			_owl_active = true
+			_owl_time = 0.0
+			_owl_pan = _rng.randf_range(-0.85, 0.85)
+		return 0.0
+	_owl_time += dt
+	if _owl_time > 1.25:
+		_owl_active = false
+		_owl_cooldown = _rng.randf_range(8.0, 18.0)
+		return 0.0
+	var env := 0.0
+	var freq := 340.0
+	if _owl_time < 0.28:
+		env = sin((_owl_time / 0.28) * PI)
+		freq = 365.0
+	elif _owl_time > 0.48 and _owl_time < 1.18:
+		var u2 := (_owl_time - 0.48) / 0.70
+		env = sin(u2 * PI)
+		freq = 345.0 - u2 * 38.0
+	_owl_phase = fmod(_owl_phase + freq * dt, 1.0)
+	return sin(_owl_phase * TAU) * env * 0.042
 
 
 func cleanup() -> void:
