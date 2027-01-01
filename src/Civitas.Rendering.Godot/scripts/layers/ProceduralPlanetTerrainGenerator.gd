@@ -376,7 +376,7 @@ static func _build_terrain_mesh(hm: PackedFloat32Array, n: int, min_x: float, ma
 	return mesh
 
 
-static func _build_chunked_terrain_meshes(hm: PackedFloat32Array, n: int, min_x: float, max_x: float, min_z: float, max_z: float, chunks_x: int = 4, chunks_z: int = 2) -> Array:
+static func _build_chunked_terrain_meshes(hm: PackedFloat32Array, n: int, min_x: float, max_x: float, min_z: float, max_z: float, chunks_x: int = 4, chunks_z: int = 2, skip_rect: Rect2i = Rect2i()) -> Array:
 	var dx := (max_x - min_x) / float(n - 1)
 	var dz := (max_z - min_z) / float(n - 1)
 	var inv_n := 1.0 / float(n - 1)
@@ -420,8 +420,13 @@ static func _build_chunked_terrain_meshes(hm: PackedFloat32Array, n: int, min_x:
 					norms[lidx] = Vector3(hl - hr, 2.0 * dx, hu - hd).normalized()
 
 			var ii := 0
+			var has_skip := skip_rect.size.x > 0 and skip_rect.size.y > 0
 			for lz in range(nz - 1):
+				var gz_cell := z0 + lz
 				for lx in range(nx - 1):
+					var gx_cell := x0 + lx
+					if has_skip and skip_rect.has_point(Vector2i(gx_cell, gz_cell)):
+						continue
 					var a := lz * nx + lx
 					var b := a + 1
 					var c := a + nx
@@ -433,6 +438,8 @@ static func _build_chunked_terrain_meshes(hm: PackedFloat32Array, n: int, min_x:
 					indices[ii + 4] = d
 					indices[ii + 5] = c
 					ii += 6
+			if ii < indices.size():
+				indices.resize(ii)
 
 			var arrays := []
 			arrays.resize(Mesh.ARRAY_MAX)
@@ -445,6 +452,161 @@ static func _build_chunked_terrain_meshes(hm: PackedFloat32Array, n: int, min_x:
 			mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
 			meshes.append(mesh)
 	return meshes
+
+
+static func _build_liguria_detail_patch(
+	hm: PackedFloat32Array,
+	n: int,
+	min_x: float,
+	max_x: float,
+	min_z: float,
+	max_z: float,
+	px0: int,
+	pz0: int,
+	px1: int,
+	pz1: int,
+	sub: int = 4
+) -> Dictionary:
+	# Civitas #129: Local 4x finer height patch over the Gulf of Genoa / Ligurian coast.
+	# Outer 2 rings blend smoothly to 0.0 delta so border vertices sit mathematically flush on coarse edges (zero cracks).
+	var dx := (max_x - min_x) / float(n - 1)
+	var dz := (max_z - min_z) / float(n - 1)
+	var inv_n := 1.0 / float(n - 1)
+	var p_min_x := min_x + float(px0) * dx
+	var p_max_x := min_x + float(px1) * dx
+	var p_min_z := min_z + float(pz0) * dz
+	var p_max_z := min_z + float(pz1) * dz
+	var fine_nx := (px1 - px0) * sub + 1
+	var fine_nz := (pz1 - pz0) * sub + 1
+	var fdx := (p_max_x - p_min_x) / float(fine_nx - 1)
+	var fdz := (p_max_z - p_min_z) / float(fine_nz - 1)
+
+	var patch_hm := PackedFloat32Array()
+	patch_hm.resize(fine_nx * fine_nz)
+
+	for fz in range(fine_nz):
+		var gz_f := float(pz0) + float(fz) / float(sub)
+		var cz0 := mini(int(floorf(gz_f)), n - 1)
+		var cz1 := mini(cz0 + 1, n - 1)
+		var tz := gz_f - float(cz0)
+		var v := gz_f * inv_n
+		var vz_edge := minf(float(fz) / float(fine_nz - 1), 1.0 - float(fz) / float(fine_nz - 1))
+		for fx in range(fine_nx):
+			var gx_f := float(px0) + float(fx) / float(sub)
+			var cx0 := mini(int(floorf(gx_f)), n - 1)
+			var cx1 := mini(cx0 + 1, n - 1)
+			var tx := gx_f - float(cx0)
+			var u := gx_f * inv_n
+			var vx_edge := minf(float(fx) / float(fine_nx - 1), 1.0 - float(fx) / float(fine_nx - 1))
+
+			# Exact bilinear base height from coarse grid (guarantees flush border stitch!)
+			var h00 := hm[cz0 * n + cx0]
+			var h10 := hm[cz0 * n + cx1]
+			var h01 := hm[cz1 * n + cx0]
+			var h11 := hm[cz1 * n + cx1]
+			var base_h := lerpf(lerpf(h00, h10, tx), lerpf(h01, h11, tx), tz)
+
+			var edge_env := smoothstep(0.06, 0.24, minf(vx_edge, vz_edge))
+			var h := base_h
+			if edge_env > 0.0001 and base_h > 0.08:
+				var geo := _uv_to_geo(u, v)
+				var lon := geo.x
+				var lat := geo.y
+				# Gradual sunlit shoreline ramp so coastal bluffs rise organically behind the beach (no dark vertical wall on the sand)
+				var land_fade := smoothstep(0.10, 0.44, base_h)
+
+				# 1. Coherent sweeping Ligurian coastal ridge (Maritime Alps -> Genoa arc -> Ligurian Apennines)
+				var n_fine := _ridged(u * 92.0 + 1.7, v * 76.0 - 2.3)
+				var n_spur := _fbm(u * 130.0 - 3.1, v * 110.0 + 4.2)
+				var ridge_w := _geo_ridge(lon, lat, 7.10, 44.18, 8.62, 44.62, 0.46)
+				var ridge_e := _geo_ridge(lon, lat, 8.98, 44.60, 10.45, 44.24, 0.48)
+				var ridge_back := _geo_ridge(lon, lat, 8.05, 44.84, 9.95, 44.74, 0.44) * 0.78
+				var coastal_ridge := maxf(maxf(ridge_w, ridge_e), ridge_back)
+
+				# 2. Sheltered green coastal valley (Polcevera / Bisagno corridor opening straight onto the Gulf of Genoa)
+				var valley := _geo_ridge(lon, lat, 8.78, 44.88, 8.84, 44.24, 0.34)
+
+				# Combine ridge rise & valley carve cleanly
+				var ridge_lift := coastal_ridge * (1.0 - valley * 0.80) * (1.30 + n_fine * 0.85 + n_spur * 0.30)
+				var valley_carve := valley * smoothstep(0.36, 1.35, base_h + ridge_lift) * 0.54
+				h = base_h + (ridge_lift - valley_carve) * edge_env * land_fade
+
+				# 3. Gentle sunlit stepped terraced coastal hillsides (Riviera di Ponente & Levante)
+				if h > 0.28 and h < 1.85:
+					var bluff_t := clampf((h - 0.28) / 1.57, 0.0, 1.0)
+					var st := bluff_t * 3.0
+					var terraced := (floorf(st) + smoothstep(0.24, 0.76, fposmod(st, 1.0))) / 3.0
+					var bluff_blend := edge_env * land_fade * (1.0 - valley * 0.60) * 0.36
+					h = lerpf(h, 0.28 + terraced * 1.57, bluff_blend)
+
+			patch_hm[fz * fine_nx + fx] = h
+
+	# Build crisp 4x-density ArrayMesh for the local patch
+	var verts := PackedVector3Array()
+	var norms := PackedVector3Array()
+	var uvs := PackedVector2Array()
+	var indices := PackedInt32Array()
+	verts.resize(fine_nx * fine_nz)
+	norms.resize(fine_nx * fine_nz)
+	uvs.resize(fine_nx * fine_nz)
+	indices.resize((fine_nx - 1) * (fine_nz - 1) * 6)
+
+	for fz in range(fine_nz):
+		var gz_f := float(pz0) + float(fz) / float(sub)
+		var vz := gz_f * inv_n
+		var wz := p_min_z + float(fz) * fdz
+		for fx in range(fine_nx):
+			var gx_f := float(px0) + float(fx) / float(sub)
+			var vx := gx_f * inv_n
+			var wx := p_min_x + float(fx) * fdx
+			var idx := fz * fine_nx + fx
+			verts[idx] = Vector3(wx, patch_hm[idx], wz)
+			uvs[idx] = Vector2(vx, vz)
+
+			var hl := patch_hm[fz * fine_nx + maxi(fx - 1, 0)]
+			var hr := patch_hm[fz * fine_nx + mini(fx + 1, fine_nx - 1)]
+			var hu := patch_hm[maxi(fz - 1, 0) * fine_nx + fx]
+			var hd := patch_hm[mini(fz + 1, fine_nz - 1) * fine_nx + fx]
+			var span_nx := (1.0 if (fx == 0 or fx == fine_nx - 1) else 2.0) * fdx
+			var span_nz := (1.0 if (fz == 0 or fz == fine_nz - 1) else 2.0) * fdz
+			norms[idx] = Vector3((hl - hr) / maxf(span_nx, 0.01), 1.0, (hu - hd) / maxf(span_nz, 0.01)).normalized()
+
+	var ii := 0
+	for fz in range(fine_nz - 1):
+		for fx in range(fine_nx - 1):
+			var a := fz * fine_nx + fx
+			var b := a + 1
+			var c := a + fine_nx
+			var d := c + 1
+			indices[ii] = a
+			indices[ii + 1] = b
+			indices[ii + 2] = c
+			indices[ii + 3] = b
+			indices[ii + 4] = d
+			indices[ii + 5] = c
+			ii += 6
+
+	var arrays := []
+	arrays.resize(Mesh.ARRAY_MAX)
+	arrays[Mesh.ARRAY_VERTEX] = verts
+	arrays[Mesh.ARRAY_NORMAL] = norms
+	arrays[Mesh.ARRAY_TEX_UV] = uvs
+	arrays[Mesh.ARRAY_INDEX] = indices
+	var patch_mesh := ArrayMesh.new()
+	patch_mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+
+	return {
+		"mesh": patch_mesh,
+		"patch": {
+			"min_x": p_min_x,
+			"max_x": p_max_x,
+			"min_z": p_min_z,
+			"max_z": p_max_z,
+			"nx": fine_nx,
+			"nz": fine_nz,
+			"hm": patch_hm,
+		},
+	}
 
 
 static func _fbm(x: float, z: float) -> float:
@@ -484,6 +646,7 @@ static func generate_real_world_earth(loader: RefCounted) -> Dictionary:
 		loader.max_z = float(c["max_z"])
 		loader.grid_n = int(c["grid_n"])
 		loader._hm_data = c["hm"]
+		loader._local_detail_patch = c.get("local_detail_patch", {})
 		loader._coast_sdf_img = c["coast_img"]
 		var cached_tiles: Array = c["tiles"]
 		if cached_tiles.size() == loader.tiles.size():
@@ -737,9 +900,18 @@ static func generate_real_world_earth(loader: RefCounted) -> Dictionary:
 			for ix in range(1, RW_N - 1):
 				hm[row_o + ix] = hm_tmp[row_o + ix]
 
-	var chunk_meshes := _build_chunked_terrain_meshes(hm, RW_N, min_x, max_x, min_z, max_z, 4, 2)
+	# Civitas #129: Local 4x finer terrain patch over Genoa / Ligurian Coast (zero seam, unified height)
+	const LIG_PX0 := 126
+	const LIG_PZ0 := 93
+	const LIG_PX1 := 136
+	const LIG_PZ1 := 104
+	var lig_skip := Rect2i(LIG_PX0, LIG_PZ0, LIG_PX1 - LIG_PX0, LIG_PZ1 - LIG_PZ0)
+	var chunk_meshes := _build_chunked_terrain_meshes(hm, RW_N, min_x, max_x, min_z, max_z, 4, 2, lig_skip)
+	var lig_patch_res := _build_liguria_detail_patch(hm, RW_N, min_x, max_x, min_z, max_z, LIG_PX0, LIG_PZ0, LIG_PX1, LIG_PZ1, 4)
+	chunk_meshes.append(lig_patch_res["mesh"])
 	loader.grid_n = RW_N
 	loader._hm_data = hm
+	loader._local_detail_patch = lig_patch_res["patch"]
 	loader._coast_sdf_img = coast_img
 
 	# Synchronize tiles with exact geographic Real-World continents & 25+ rich regional biomes!
@@ -1123,6 +1295,7 @@ static func generate_real_world_earth(loader: RefCounted) -> Dictionary:
 		"max_z": loader.max_z,
 		"grid_n": RW_N,
 		"hm": hm,
+		"local_detail_patch": loader._local_detail_patch,
 		"coast_img": coast_img,
 		"tiles": snap_tiles,
 		"result": result,

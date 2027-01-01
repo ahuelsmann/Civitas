@@ -1046,6 +1046,10 @@ func _populate_all_tiles(loader: BlueprintLoader) -> void:
 	var flower_count := 5 if is_40 else (6 if is_32 else (10 if is_24 else (24 if is_large else 48)))
 
 	for tile in loader.tiles:
+		# Deterministic per-tile scatter derived strictly from (seed, q, r) so local edits never shift distant tiles!
+		var tq_seed: int = int(tile.get("q", 0))
+		var tr_seed: int = int(tile.get("r", 0))
+		rng.seed = int(loader.seed_value) * 31 + tq_seed * 73856093 + tr_seed * 19349663 + 11502
 		var biome: String = tile["biome"]
 		if biome == "ocean":
 			# Humankind-style floating Arctic Sea-Ice Floes & Icebergs along far-northern polar waters!
