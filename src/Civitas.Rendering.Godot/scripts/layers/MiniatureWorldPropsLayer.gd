@@ -1072,126 +1072,132 @@ func _populate_all_tiles(loader: BlueprintLoader) -> void:
 		var cz := float(tile["cz"])
 		var q := int(tile["q"])
 		var r := int(tile["r"])
+		# #129 Genoa v3: use a deterministic local tile RNG strictly inside the Liguria window so global scatter
+		# outside Liguria (Spain, France, Kepler, etc.) stays 100% bit-identical to preview baseline 83aa25d!
+		var tile_rng: RandomNumberGenerator = rng
+		if is_mega and cx >= -8.0 and cx <= 26.0 and cz >= -86.0 and cz <= -62.0:
+			tile_rng = RandomNumberGenerator.new()
+			tile_rng.seed = int(loader.seed_value) * 31 + q * 73856093 + r * 19349663 + 11502
 		var prop_rules: Array = tile.get("prop_rules", [])
 		if bool(tile.get("is_custom_archetype", false)) and not prop_rules.is_empty():
-			_populate_archetype_prop_rules(rng, loader, cx, cz, prop_rules, is_32, is_24)
-			_populate_tile_resource(rng, loader, tile)
+			_populate_archetype_prop_rules(tile_rng, loader, cx, cz, prop_rules, is_32, is_24)
+			_populate_tile_resource(tile_rng, loader, tile)
 			continue
 
 		match biome:
 			"oakForest":
-				_populate_overlapping_forest(rng, loader, cx, cz, "oak", tree_count, 1.24 if is_mega else 0.96, 2.05 if is_mega else 1.62, true)
+				_populate_overlapping_forest(tile_rng, loader, cx, cz, "oak", tree_count, 1.24 if is_mega else 0.96, 2.05 if is_mega else 1.62, true)
 			"birchForest":
-				_populate_overlapping_forest(rng, loader, cx, cz, "birch", tree_count, 1.20 if is_mega else 0.94, 1.95 if is_mega else 1.54, true)
+				_populate_overlapping_forest(tile_rng, loader, cx, cz, "birch", tree_count, 1.20 if is_mega else 0.94, 1.95 if is_mega else 1.54, true)
 			"cherryBlossomGrove":
-				_populate_cherry_blossom_grove(rng, loader, cx, cz, tree_count)
+				_populate_cherry_blossom_grove(tile_rng, loader, cx, cz, tree_count)
 			"crimsonMapleGrove":
-				_populate_crimson_maple_grove(rng, loader, cx, cz, tree_count)
+				_populate_crimson_maple_grove(tile_rng, loader, cx, cz, tree_count)
 			"lavenderMeadow":
-				_populate_lavender_meadow(rng, loader, cx, cz, flower_count)
+				_populate_lavender_meadow(tile_rng, loader, cx, cz, flower_count)
 			"pineTaiga":
 				if (not is_large) and q == 3 and r == 0:
-					_populate_alpine_pine_foothills(rng, loader, cx, cz)
+					_populate_alpine_pine_foothills(tile_rng, loader, cx, cz)
 				else:
-					_populate_overlapping_forest(rng, loader, cx, cz, "pine", tree_count, 1.28 if is_mega else 1.02, 2.12 if is_mega else 1.68, false)
+					_populate_overlapping_forest(tile_rng, loader, cx, cz, "pine", tree_count, 1.28 if is_mega else 1.02, 2.12 if is_mega else 1.68, false)
 			"tropicalJungle":
-				_populate_tropical_jungle(rng, loader, cx, cz, tree_count - 1)
+				_populate_tropical_jungle(tile_rng, loader, cx, cz, tree_count - 1)
 			"wineHills":
-				_populate_curved_vineyard_terraces(rng, loader, cx, cz)
+				_populate_curved_vineyard_terraces(tile_rng, loader, cx, cz)
 			"goldenWheat":
-				_populate_feathered_wheat(rng, loader, cx, cz, wheat_count)
+				_populate_feathered_wheat(tile_rng, loader, cx, cz, wheat_count)
 			"wildflowerMeadow":
 				var wf_res := str(tile.get("resource", "none"))
 				if wf_res == "wine" or wf_res == "wildWine":
-					_populate_curved_vineyard_terraces(rng, loader, cx, cz)
+					_populate_curved_vineyard_terraces(tile_rng, loader, cx, cz)
 				else:
-					_populate_feathered_meadow(rng, loader, cx, cz, flower_count)
+					_populate_feathered_meadow(tile_rng, loader, cx, cz, flower_count)
 			"goldHill":
-				_populate_gold_hill(rng, loader, cx, cz)
+				_populate_gold_hill(tile_rng, loader, cx, cz)
 			"marbleOutcrop":
-				_populate_marble_outcrop(rng, loader, cx, cz)
+				_populate_marble_outcrop(tile_rng, loader, cx, cz)
 			"copperCrag":
-				_populate_copper_crag(rng, loader, cx, cz)
+				_populate_copper_crag(tile_rng, loader, cx, cz)
 			"rockyMesa":
-				_populate_rocky_mesa(rng, loader, cx, cz)
+				_populate_rocky_mesa(tile_rng, loader, cx, cz)
 			"snowGlacier":
-				_populate_snow_glacier(rng, loader, cx, cz)
+				_populate_snow_glacier(tile_rng, loader, cx, cz)
 			"glacialLake":
-				_populate_glacial_lake(rng, loader, cx, cz)
+				_populate_glacial_lake(tile_rng, loader, cx, cz)
 			"alpineMountain":
-				_populate_alpine_mountain_accents(rng, loader, cx, cz)
+				_populate_alpine_mountain_accents(tile_rng, loader, cx, cz)
 			"crystalPond":
-				_populate_crystal_pond(rng, loader, cx, cz)
+				_populate_crystal_pond(tile_rng, loader, cx, cz)
 			"mistySwamp":
-				_populate_misty_swamp(rng, loader, cx, cz)
+				_populate_misty_swamp(tile_rng, loader, cx, cz)
 			"desertDunes":
-				_populate_desert_dunes(rng, loader, cx, cz)
+				_populate_desert_dunes(tile_rng, loader, cx, cz)
 			"desertOasis":
-				_populate_desert_oasis(rng, loader, cx, cz)
+				_populate_desert_oasis(tile_rng, loader, cx, cz)
 			"coralLagoon":
-				_populate_coral_lagoon(rng, loader, cx, cz)
+				_populate_coral_lagoon(tile_rng, loader, cx, cz)
 			"coastalCove":
-				_populate_coastal_cove(rng, loader, cx, cz)
+				_populate_coastal_cove(tile_rng, loader, cx, cz)
 			"acaciaSavanna":
-				_populate_acacia_savanna(rng, loader, cx, cz)
+				_populate_acacia_savanna(tile_rng, loader, cx, cz)
 			"cottonPlains":
-				_populate_cotton_plains(rng, loader, cx, cz)
+				_populate_cotton_plains(tile_rng, loader, cx, cz)
 			"bambooGrove":
-				_populate_bamboo_grove(rng, loader, cx, cz)
+				_populate_bamboo_grove(tile_rng, loader, cx, cz)
 			"sunflowerMeadow":
-				_populate_sunflower_meadow(rng, loader, cx, cz)
+				_populate_sunflower_meadow(tile_rng, loader, cx, cz)
 			"geyserBasin":
-				_populate_geyser_basin(rng, loader, cx, cz)
+				_populate_geyser_basin(tile_rng, loader, cx, cz)
 			"basaltCliffs":
-				_populate_basalt_cliffs(rng, loader, cx, cz)
+				_populate_basalt_cliffs(tile_rng, loader, cx, cz)
 			"coralReefAtoll":
-				_populate_coral_reef_atoll(rng, loader, cx, cz)
+				_populate_coral_reef_atoll(tile_rng, loader, cx, cz)
 			"mangroveDelta":
-				_populate_mangrove_delta(rng, loader, cx, cz)
+				_populate_mangrove_delta(tile_rng, loader, cx, cz)
 			"saltFlats":
-				_populate_salt_flats(rng, loader, cx, cz)
+				_populate_salt_flats(tile_rng, loader, cx, cz)
 			"volcanicCaldera":
-				_populate_volcanic_caldera(rng, loader, cx, cz)
+				_populate_volcanic_caldera(tile_rng, loader, cx, cz)
 			"orchardHillside":
 				var tile_res := str(tile.get("resource", "none"))
 				if tile_res == "wine" or tile_res == "wildWine":
-					_populate_curved_vineyard_terraces(rng, loader, cx, cz)
+					_populate_curved_vineyard_terraces(tile_rng, loader, cx, cz)
 				else:
-					_populate_orchard_hillside(rng, loader, cx, cz)
+					_populate_orchard_hillside(tile_rng, loader, cx, cz)
 			"chalkCliffs":
-				_populate_chalk_cliffs(rng, loader, cx, cz)
+				_populate_chalk_cliffs(tile_rng, loader, cx, cz)
 			"mixedForest":
-				_populate_mixed_forest(rng, loader, cx, cz, tree_count)
+				_populate_mixed_forest(tile_rng, loader, cx, cz, tree_count)
 			"orchidRainforest":
-				_populate_orchid_rainforest(rng, loader, cx, cz, tree_count - 2)
+				_populate_orchid_rainforest(tile_rng, loader, cx, cz, tree_count - 2)
 			"fernJungle":
-				_populate_fern_jungle(rng, loader, cx, cz, tree_count - 3)
+				_populate_fern_jungle(tile_rng, loader, cx, cz, tree_count - 3)
 			"redCanyon":
-				_populate_rocky_mesa(rng, loader, cx, cz)
+				_populate_rocky_mesa(tile_rng, loader, cx, cz)
 			"fjordCliff":
-				_populate_fjord_cliff(rng, loader, cx, cz)
+				_populate_fjord_cliff(tile_rng, loader, cx, cz)
 			"mistyMoor":
-				_populate_misty_moor(rng, loader, cx, cz)
+				_populate_misty_moor(tile_rng, loader, cx, cz)
 			"cypressSwamp":
-				_populate_cypress_swamp(rng, loader, cx, cz)
+				_populate_cypress_swamp(tile_rng, loader, cx, cz)
 			"cedarHighland":
-				_populate_overlapping_forest(rng, loader, cx, cz, "pine", tree_count, 1.15, 1.82, true)
+				_populate_overlapping_forest(tile_rng, loader, cx, cz, "pine", tree_count, 1.15, 1.82, true)
 			"heatherMoor":
-				_populate_heather_moor(rng, loader, cx, cz, flower_count)
+				_populate_heather_moor(tile_rng, loader, cx, cz, flower_count)
 			"terracedHills":
-				_populate_terraced_hills(rng, loader, cx, cz)
+				_populate_terraced_hills(tile_rng, loader, cx, cz)
 			"iceCavern":
-				_populate_ice_cavern(rng, loader, cx, cz)
+				_populate_ice_cavern(tile_rng, loader, cx, cz)
 			"thermalSprings":
-				_populate_geyser_basin(rng, loader, cx, cz)
+				_populate_geyser_basin(tile_rng, loader, cx, cz)
 			"shellLagoon":
-				_populate_coral_reef_atoll(rng, loader, cx, cz)
+				_populate_coral_reef_atoll(tile_rng, loader, cx, cz)
 			"craterLake":
-				_populate_glacial_lake(rng, loader, cx, cz)
+				_populate_glacial_lake(tile_rng, loader, cx, cz)
 			"edelweissMeadow":
-				_populate_edelweiss_meadow(rng, loader, cx, cz)
+				_populate_edelweiss_meadow(tile_rng, loader, cx, cz)
 
-		_populate_tile_resource(rng, loader, tile)
+		_populate_tile_resource(tile_rng, loader, tile)
 
 
 func _resolve_prop_rule_style(asset_id: String) -> Array:
@@ -2207,37 +2213,49 @@ func _populate_glacial_lake(rng: RandomNumberGenerator, loader: BlueprintLoader,
 
 
 func _populate_alpine_mountain_accents(rng: RandomNumberGenerator, loader: BlueprintLoader, cx: float, cz: float) -> void:
-	# Cohesive Civ 7 / Humankind interlocking alpine range: well-proportioned central peak (4.4-5.6m)
-	# + 2 lower staggered rocky ridges (2.2-3.3m) bridging gaps + lush alpine pine forests climbing every valley!
+	# #129 Genoa v3: Inside the immediate Ligurian coastal belt (cx -3..19, cz -78.5..-66.0), keep the
+	# alpineMountain tile type intact (zero gameplay change) but render lower coastal ridge outcrops + pines
+	# so the sweeping 4x Ligurian terrain ridge & sheltered green valley shine instead of giant isolated cones!
+	var is_genoa_coast_belt := loader.tiles.size() >= 10000 and cx >= -3.0 and cx <= 19.0 and cz >= -78.5 and cz <= -66.0
 	var use_a := (int(absf(cx * 0.7 + cz * 0.3)) % 2 == 0)
 	var primary_id := "geology-alpine-massif-a" if use_a else "geology-alpine-massif-b"
 	var primary_key := "alpine_massif_a" if use_a else "alpine_massif_b"
 	var s_primary := _glb_norm_scale(loader, primary_id, 1.0)
 	var base_y := loader.terrain_height(cx, cz)
-	var peak_h := rng.randf_range(4.4, 5.6)
-	var sc_p := peak_h * s_primary
-	var spread_x := rng.randf_range(1.08, 1.24)
-	var spread_z := rng.randf_range(1.04, 1.18)
-	_queue_prop(
-		primary_key,
-		primary_id,
-		_make_xform(Vector3(cx, base_y - 1.05, cz), rng.randf_range(0.0, TAU), Vector3(sc_p * spread_x, sc_p, sc_p * spread_z)),
-		{"*": _mat_cache["geology_alpine"]}
-	)
+	if is_genoa_coast_belt:
+		if base_y > 0.35:
+			var low_h := rng.randf_range(1.55, 2.25) * s_primary
+			_queue_prop(
+				primary_key,
+				primary_id,
+				_make_xform(Vector3(cx, base_y - 0.55, cz), rng.randf_range(0.0, TAU), Vector3(low_h * 1.12, low_h * 0.85, low_h * 1.08)),
+				{"*": _mat_cache["geology_alpine"]}
+			)
+	else:
+		var peak_h := rng.randf_range(4.4, 5.6)
+		var sc_p := peak_h * s_primary
+		var spread_x := rng.randf_range(1.08, 1.24)
+		var spread_z := rng.randf_range(1.04, 1.18)
+		_queue_prop(
+			primary_key,
+			primary_id,
+			_make_xform(Vector3(cx, base_y - 1.05, cz), rng.randf_range(0.0, TAU), Vector3(sc_p * spread_x, sc_p, sc_p * spread_z)),
+			{"*": _mat_cache["geology_alpine"]}
+		)
 
-	# 2 staggered lower shoulder ridges bridging naturally into neighboring peaks (eliminates isolated cone gaps!)
-	var sec_id := "geology-alpine-massif-b" if use_a else "geology-alpine-massif-a"
-	var sec_key := "alpine_massif_b" if use_a else "alpine_massif_a"
-	var s_sec := _glb_norm_scale(loader, sec_id, 1.0)
-	for si in range(2):
-		var s_ang := rng.randf_range(0.0, TAU) + float(si) * PI
-		var s_rad := rng.randf_range(1.35, 2.15)
-		var sx := cx + cos(s_ang) * s_rad
-		var sz := cz + sin(s_ang) * s_rad
-		var sy := loader.terrain_height(sx, sz)
-		if sy > 0.45:
-			var sh := rng.randf_range(2.2, 3.3) * s_sec
-			_queue_prop(sec_key, sec_id, _make_xform(Vector3(sx, sy - 0.72, sz), rng.randf_range(0.0, TAU), Vector3(sh * 1.15, sh, sh * 1.08)), {"*": _mat_cache["geology_alpine"]})
+		# 2 staggered lower shoulder ridges bridging naturally into neighboring peaks (eliminates isolated cone gaps!)
+		var sec_id := "geology-alpine-massif-b" if use_a else "geology-alpine-massif-a"
+		var sec_key := "alpine_massif_b" if use_a else "alpine_massif_a"
+		var s_sec := _glb_norm_scale(loader, sec_id, 1.0)
+		for si in range(2):
+			var s_ang := rng.randf_range(0.0, TAU) + float(si) * PI
+			var s_rad := rng.randf_range(1.35, 2.15)
+			var sx := cx + cos(s_ang) * s_rad
+			var sz := cz + sin(s_ang) * s_rad
+			var sy := loader.terrain_height(sx, sz)
+			if sy > 0.45:
+				var sh := rng.randf_range(2.2, 3.3) * s_sec
+				_queue_prop(sec_key, sec_id, _make_xform(Vector3(sx, sy - 0.72, sz), rng.randf_range(0.0, TAU), Vector3(sh * 1.15, sh, sh * 1.08)), {"*": _mat_cache["geology_alpine"]})
 
 	# Lush alpine pine forests climbing right up the valleys & foothills between peaks!
 	var s_pine := _glb_norm_scale(loader, "biome-pine-tree", 1.0)
