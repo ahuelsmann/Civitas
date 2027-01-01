@@ -444,6 +444,7 @@ void fragment() {
 	float shore_sdf = cs.r * 16.0 - 6.0; // 0 = shoreline, -6 = deep inland (same convention as wegC_ocean.gdshader)
 	float near_shore = smoothstep(-4.5, -2.0, shore_sdf);
 	float coast_band = (1.0 - smoothstep(0.08, 0.55, dist_above_water)) * smoothstep(-0.22, 0.02, dist_above_water) * near_shore * is_habitable_world;
+	coast_band *= 1.0 - smoothstep(0.0, 0.05, cs.b); // Inland rivers keep legacy material output
 
 	float wet_legacy = (1.0 - smoothstep(0.0, 0.42, dist_above_water)) * dry_factor;
 	float wet_hab = (1.0 - smoothstep(0.0, 0.14, dist_above_water)) * dry_factor;
