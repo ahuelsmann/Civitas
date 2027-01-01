@@ -3108,8 +3108,9 @@ func _spawn_blue_hole_atoll(parent: Node3D, loader: BlueprintLoader) -> void:
 	# Spawns in a guaranteed open-ocean pocket on Earth & CoralAtollKarstWorld exoplanets (1 draw call!).
 	if loader == null or _is_mars or _is_moon or _is_europa or _is_titan:
 		return
+	# Spawn Great Blue Hole Atoll on CoralAtollKarstWorld exoplanets (keeps Real-World Earth oceans 100% authentic!)
 	var is_atoll_exo := _is_exoplanet and str(_exo_profile.get("theme_id", "")) == "CoralAtollKarstWorld"
-	if _is_exoplanet and not is_atoll_exo:
+	if not is_atoll_exo:
 		return
 
 	# Build fast lookup of ocean tiles to find a clean open-water spot near the eastern strait
