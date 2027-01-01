@@ -3196,12 +3196,12 @@ func _build_wildlife_multimeshes(
 		if anim_mat != null:
 			mmi.material_override = anim_mat
 		mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		# Keep wildlife clearly visible at close & mid-zoom (185m on huge 160x90 Earth!)
+		# Keep wildlife clearly visible at close & mid-zoom (240m on huge 192x124 Earth!)
 		var pf_low := prefix.to_lower()
 		var huge_wildlife_cull: bool = _loader_ref != null and _loader_ref.tiles.size() >= 1500
 		if not (pf_low.contains("whale") or pf_low.contains("bird") or pf_low.contains("dolphin")):
-			mmi.visibility_range_end = 185.0 if huge_wildlife_cull else 165.0
-			mmi.visibility_range_end_margin = 24.0
+			mmi.visibility_range_end = 240.0 if huge_wildlife_cull else 165.0
+			mmi.visibility_range_end_margin = 30.0
 			mmi.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_SELF
 		container.add_child(mmi)
 		result.append({"mm": mm, "local_xf": part["local_xf"]})
@@ -3534,12 +3534,13 @@ func _spawn_kingdom_wildlife(container: Node3D, loader: BlueprintLoader, tile_an
 		var parts := _extract_glb_parts(loader, asset_id)
 		if parts.is_empty():
 			continue
-		var norm_s := _glb_norm_scale(loader, asset_id, float(spec["target_h"]))
+		var scale_boost: float = 1.45 if loader.tiles.size() >= 6000 else 1.0
+		var norm_s := _glb_norm_scale(loader, asset_id, float(spec["target_h"]) * scale_boost)
 		var biomes: Array = spec["biomes"]
 		var motion: String = spec["motion"]
 		var per_tile: int = int(spec["per_tile"])
 		var base_max: int = int(spec["max_total"])
-		var max_total: int = mini(140, int(roundf(float(base_max) * 6.0))) if loader.tiles.size() >= 6000 else (mini(56, int(roundf(float(base_max) * 2.4))) if loader.tiles.size() >= 1500 else base_max)
+		var max_total: int = mini(260, int(roundf(float(base_max) * 10.0))) if loader.tiles.size() >= 6000 else (mini(56, int(roundf(float(base_max) * 2.4))) if loader.tiles.size() >= 1500 else base_max)
 		if motion == "crab_scuttle":
 			max_total = mini(max_total, 26) # Keep coastal crabs cute & rare (NEVER a crab invasion!)
 		var animal_r: float = float(spec["animal_r"])
@@ -3547,11 +3548,9 @@ func _spawn_kingdom_wildlife(container: Node3D, loader: BlueprintLoader, tile_an
 		var custom_data_list: Array[Color] = []
 
 		# Collect all valid biome tiles globally and sample with an even stride across ALL 6 continents
-		# (so wildlife NEVER clusters only in the top 5 rows of a huge 160x90 Earth!)
+		# (so wildlife NEVER clusters only in the top 5 rows of a huge 192x124 Earth!)
 		var cand_tiles: Array[Dictionary] = []
 		for tile in loader.tiles:
-			if motion != "whale" and motion != "dragonfly" and not bool(spec.get("allow_jungle", false)) and bool(tile.get("is_forest", false)):
-				continue
 			if biomes.has(str(tile["biome"])):
 				cand_tiles.append(tile)
 		var stride: int = maxi(1, cand_tiles.size() / maxi(1, max_total * 2))
