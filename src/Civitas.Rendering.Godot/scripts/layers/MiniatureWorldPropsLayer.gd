@@ -246,45 +246,53 @@ func update(elapsed_time: float, is_day: bool = true) -> void:
 	if not _fish_mms.is_empty():
 		for i in range(_fish_orbits.size()):
 			var f: Dictionary = _fish_orbits[i]
-			var ang: float = f["phase"] + elapsed_time * f["speed"]
-			var rad: float = f["radius"]
+			var ph: float = float(f["phase"])
+			var ang: float = ph + elapsed_time * float(f["speed"])
+			var rad: float = float(f["radius"])
 			var center: Vector3 = f["center"]
-			var x := center.x + cos(ang) * rad
-			var z := center.z + sin(ang) * rad
-			var vx := -sin(ang) * rad
-			var vz := cos(ang) * rad
-			# Periodic gentle silver-fish parabolic leap arc above waves!
-			var leap_cycle := fposmod(elapsed_time * 0.24 + float(f["phase"]) * 0.7, 1.0)
+			var wobble := sin(elapsed_time * 2.1 + ph * 1.7) * 0.14
+			var r_cur := rad + wobble
+			var x := center.x + cos(ang) * r_cur
+			var z := center.z + sin(ang) * r_cur
+			var vx := -sin(ang) * r_cur * float(f["speed"])
+			var vz := cos(ang) * r_cur * float(f["speed"])
+			# Occasional graceful silver-fish parabolic leap arc above waves (staggered across school!)
+			var leap_cycle := fposmod(elapsed_time * 0.22 + ph * 0.37, 1.0)
 			var leap_h := 0.0
 			var leap_pitch := 0.0
-			if leap_cycle < 0.22:
-				var lt := leap_cycle / 0.22
-				leap_h = sin(lt * PI) * 0.42
-				leap_pitch = -cos(lt * PI) * 0.55
-			var bob := sin(elapsed_time * 2.2 + f["phase"]) * 0.015
-			var xf := Transform3D(Basis.from_euler(Vector3(leap_pitch, atan2(vx, vz) - PI * 0.5, 0.0)).scaled(Vector3.ONE * float(f["scale"])), Vector3(x, WATER_Y - 0.05 + bob + leap_h, z))
+			if leap_cycle < 0.16 and bool(f.get("can_leap", false)):
+				var lt := leap_cycle / 0.16
+				leap_h = sin(lt * PI) * 0.44
+				leap_pitch = -cos(lt * PI) * 0.52
+			var depth_off: float = float(f.get("depth_off", -0.06))
+			var bob := sin(elapsed_time * 2.4 + ph) * 0.022
+			var bank := 0.20 if float(f["speed"]) > 0.0 else -0.20
+			var xf := Transform3D(Basis.from_euler(Vector3(leap_pitch, atan2(vx, vz), bank)).scaled(Vector3.ONE * float(f["scale"])), Vector3(x, WATER_Y + depth_off + bob + leap_h, z))
 			for part in _fish_mms:
 				(part["mm"] as MultiMesh).set_instance_transform(i, xf * (part["local_xf"] as Transform3D))
 
 	if not _tuna_mms.is_empty():
 		for i in range(_tuna_orbits.size()):
 			var tn: Dictionary = _tuna_orbits[i]
-			var ang: float = tn["phase"] + elapsed_time * tn["speed"]
-			var rad: float = tn["radius"]
+			var ph: float = float(tn["phase"])
+			var ang: float = ph + elapsed_time * float(tn["speed"])
+			var rad: float = float(tn["radius"])
 			var center: Vector3 = tn["center"]
 			var x := center.x + cos(ang) * rad
 			var z := center.z + sin(ang) * rad
-			var vx := -sin(ang) * rad
-			var vz := cos(ang) * rad
-			var leap_cycle := fposmod(elapsed_time * 0.19 + float(tn["phase"]) * 0.9, 1.0)
+			var vx := -sin(ang) * rad * float(tn["speed"])
+			var vz := cos(ang) * rad * float(tn["speed"])
+			var leap_cycle := fposmod(elapsed_time * 0.18 + ph * 0.41, 1.0)
 			var leap_h := 0.0
 			var leap_pitch := 0.0
-			if leap_cycle < 0.20:
-				var lt := leap_cycle / 0.20
-				leap_h = sin(lt * PI) * 0.52
-				leap_pitch = -cos(lt * PI) * 0.60
-			var bob := sin(elapsed_time * 1.9 + tn["phase"]) * 0.018
-			var xf := Transform3D(Basis.from_euler(Vector3(leap_pitch, atan2(vx, vz) - PI * 0.5, 0.0)).scaled(Vector3.ONE * float(tn["scale"])), Vector3(x, WATER_Y - 0.06 + bob + leap_h, z))
+			if leap_cycle < 0.15 and bool(tn.get("can_leap", false)):
+				var lt := leap_cycle / 0.15
+				leap_h = sin(lt * PI) * 0.56
+				leap_pitch = -cos(lt * PI) * 0.58
+			var depth_off: float = float(tn.get("depth_off", -0.08))
+			var bob := sin(elapsed_time * 1.9 + ph) * 0.020
+			var bank := 0.18 if float(tn["speed"]) > 0.0 else -0.18
+			var xf := Transform3D(Basis.from_euler(Vector3(leap_pitch, atan2(vx, vz), bank)).scaled(Vector3.ONE * float(tn["scale"])), Vector3(x, WATER_Y + depth_off + bob + leap_h, z))
 			for part in _tuna_mms:
 				(part["mm"] as MultiMesh).set_instance_transform(i, xf * (part["local_xf"] as Transform3D))
 
@@ -3314,58 +3322,74 @@ func _spawn_living_wildlife(parent: Node3D, loader: BlueprintLoader) -> void:
 				bunny_idx += 1
 			_bunny_mms = _build_wildlife_multimeshes(container, "MeadowBunny", bunny_parts, _bunny_hops.size())
 
-	# 4. STRICT Water-Only Coastal Fish Shoals & Open-Water Tuna Schools (ZERO Fish on Land!)
+	# 4. Graceful Swirling 12-Fish Schools & Deep-Sea Tuna Schools with GPU Tail-Swim Animation!
 	var fish_parts := _extract_glb_parts(loader, "res-fish-shoal")
-	var fish_idx := 0
+	var fish_custom: Array[Color] = []
 	if not fish_parts.is_empty():
-		var s_fish := _glb_norm_scale(loader, "res-fish-shoal", 0.42)
+		var s_fish := _glb_norm_scale(loader, "res-fish-shoal", 0.34)
+		var f_rng := RandomNumberGenerator.new()
+		f_rng.seed = loader.seed_value + 4411
 		for tile in loader.tiles:
-			if str(tile.get("resource", "")) != "fishShoal" or _fish_orbits.size() >= 48:
+			if str(tile.get("resource", "")) != "fishShoal" or _fish_orbits.size() >= 180:
 				continue
 			var fx := float(tile["cx"])
 			var fz := float(tile["cz"])
-			for i in range(2):
-				var try_cx := fx + (float(i) - 0.5) * 0.9
-				var try_cz := fz + (float(i) - 0.5) * 0.6
-				var try_rad := 0.85 + float(i) * 0.35
-				var valid_orbit := _resolve_strict_water_orbit(loader, try_cx, try_cz, try_rad, -0.35, 0.55)
-				if valid_orbit.is_empty():
-					continue
+			var valid_orbit := _resolve_strict_water_orbit(loader, fx, fz, 1.35, -0.35, 0.55)
+			if valid_orbit.is_empty():
+				continue
+			var base_c := Vector3(float(valid_orbit["cx"]), WATER_Y, float(valid_orbit["cz"]))
+			var base_r := float(valid_orbit["radius"])
+			var dir_s := 1.0 if (f_rng.randf() > 0.5) else -1.0
+			for i in range(12):
+				var ph := (float(i) / 12.0) * TAU + f_rng.randf_range(-0.22, 0.22)
+				var r_ind := base_r * f_rng.randf_range(0.45, 1.05)
+				var spd := f_rng.randf_range(0.48, 0.66) * dir_s
 				_fish_orbits.append({
-					"center": Vector3(float(valid_orbit["cx"]), WATER_Y, float(valid_orbit["cz"])),
-					"scale": s_fish * (0.95 + float(i) * 0.18),
-					"radius": float(valid_orbit["radius"]),
-					"speed": 0.42 + float(fish_idx % 3) * 0.10,
-					"phase": float(fish_idx) * 1.4,
+					"center": base_c + Vector3(f_rng.randf_range(-0.25, 0.25), 0.0, f_rng.randf_range(-0.25, 0.25)),
+					"scale": s_fish * f_rng.randf_range(0.75, 1.18),
+					"radius": r_ind,
+					"speed": spd,
+					"phase": ph,
+					"depth_off": f_rng.randf_range(-0.14, -0.02),
+					"can_leap": (i % 4 == 0),
 				})
-				fish_idx += 1
-		_fish_mms = _build_wildlife_multimeshes(container, "FishShoal", fish_parts, _fish_orbits.size())
+				fish_custom.append(Color(ph, f_rng.randf_range(7.5, 10.5), 1.0, 1.0))
+		if not _fish_orbits.is_empty():
+			var fish_mat := _make_wildlife_anim_mat(3, 0.24, 0.18, 0.04, 1.15)
+			_fish_mms = _build_wildlife_multimeshes(container, "FishShoal", fish_parts, _fish_orbits.size(), fish_mat, fish_custom)
 
 	var tuna_parts := _extract_glb_parts(loader, "res-tuna-school")
-	var tuna_idx := 0
+	var tuna_custom: Array[Color] = []
 	if not tuna_parts.is_empty():
-		var s_tuna := _glb_norm_scale(loader, "res-tuna-school", 0.52)
+		var s_tuna := _glb_norm_scale(loader, "res-tuna-school", 0.44)
+		var t_rng := RandomNumberGenerator.new()
+		t_rng.seed = loader.seed_value + 4499
 		for tile in loader.tiles:
-			if str(tile.get("resource", "")) != "tuna" or _tuna_orbits.size() >= 36:
+			if str(tile.get("resource", "")) != "tuna" or _tuna_orbits.size() >= 120:
 				continue
 			var tx := float(tile["cx"])
 			var tz := float(tile["cz"])
-			for i in range(2):
-				var try_cx := tx + (float(i) - 0.5) * 1.1
-				var try_cz := tz + (float(i) - 0.5) * 0.7
-				var try_rad := 1.10 + float(i) * 0.40
-				var valid_orbit := _resolve_strict_water_orbit(loader, try_cx, try_cz, try_rad, -0.38, 0.65)
-				if valid_orbit.is_empty():
-					continue
+			var valid_orbit := _resolve_strict_water_orbit(loader, tx, tz, 1.55, -0.38, 0.65)
+			if valid_orbit.is_empty():
+				continue
+			var base_c := Vector3(float(valid_orbit["cx"]), WATER_Y, float(valid_orbit["cz"]))
+			var base_r := float(valid_orbit["radius"])
+			var dir_s := 1.0 if (t_rng.randf() > 0.5) else -1.0
+			for i in range(9):
+				var ph := (float(i) / 9.0) * TAU + t_rng.randf_range(-0.20, 0.20)
 				_tuna_orbits.append({
-					"center": Vector3(float(valid_orbit["cx"]), WATER_Y, float(valid_orbit["cz"])),
-					"scale": s_tuna * (0.96 + float(i) * 0.16),
-					"radius": float(valid_orbit["radius"]),
-					"speed": 0.50 + float(tuna_idx % 3) * 0.12,
-					"phase": float(tuna_idx) * 1.7,
+					"center": base_c + Vector3(t_rng.randf_range(-0.25, 0.25), 0.0, t_rng.randf_range(-0.25, 0.25)),
+					"scale": s_tuna * t_rng.randf_range(0.82, 1.18),
+					"radius": base_r * t_rng.randf_range(0.55, 1.05),
+					"speed": t_rng.randf_range(0.52, 0.70) * dir_s,
+					"phase": ph,
+					"depth_off": t_rng.randf_range(-0.16, -0.03),
+					"can_leap": (i % 3 == 0),
 				})
-				tuna_idx += 1
-		_tuna_mms = _build_wildlife_multimeshes(container, "TunaSchool", tuna_parts, _tuna_orbits.size())
+				tuna_custom.append(Color(ph, t_rng.randf_range(6.5, 9.0), 1.0, 1.0))
+		if not _tuna_orbits.is_empty():
+			var tuna_mat := _make_wildlife_anim_mat(3, 0.22, 0.22, 0.04, 1.10)
+			_tuna_mms = _build_wildlife_multimeshes(container, "TunaSchool", tuna_parts, _tuna_orbits.size(), tuna_mat, tuna_custom)
 
 	# 5. Living Animal, Insect & Arachnid Kingdom (Calmer 1-2 per hex + Multi-Part Behavior Cycles!)
 	_spawn_kingdom_wildlife(container, loader, tile_animal_counts)
@@ -3723,36 +3747,40 @@ func _spawn_scaling_126_animations(container: Node3D, loader: BlueprintLoader) -
 	# 2. Coastal birds are now handled by sleek GPU-animated Civitas 1 Soaring Bird Flocks in WegC_StyleApplier.gd
 	#    (retiring the bulky legacy wildlife-seagull procedural mesh — cleaner silhouette & 0 CPU orbit cost!).
 
-	# 3. Expanding Splash Rings synced to Leaping Fish Shoals & Tuna Schools (1 MultiMesh = 1 draw call!)
+	# 3. Delicate Water-Ripple Rings ONLY on leaping fish (thin & subtle, NO thick plastic donut rings!)
 	for f in _fish_orbits:
+		if not bool(f.get("can_leap", false)):
+			continue
 		_splash_ring_anchors.append({
 			"center": f["center"],
 			"orbit_r": f["radius"],
 			"orbit_spd": f["speed"],
 			"orbit_phase": f["phase"],
-			"phase": float(f["phase"]) * 0.7,
-			"rate": 0.24,
-			"max_r": 0.95,
+			"phase": float(f["phase"]) * 0.37,
+			"rate": 0.22,
+			"max_r": 0.55,
 		})
 	for tn in _tuna_orbits:
+		if not bool(tn.get("can_leap", false)):
+			continue
 		_splash_ring_anchors.append({
 			"center": tn["center"],
 			"orbit_r": tn["radius"],
 			"orbit_spd": tn["speed"],
 			"orbit_phase": tn["phase"],
-			"phase": float(tn["phase"]) * 0.9,
-			"rate": 0.19,
-			"max_r": 1.20,
+			"phase": float(tn["phase"]) * 0.41,
+			"rate": 0.18,
+			"max_r": 0.68,
 		})
 	if not _splash_ring_anchors.is_empty():
 		var splash_torus := TorusMesh.new()
-		splash_torus.inner_radius = 0.76
+		splash_torus.inner_radius = 0.91
 		splash_torus.outer_radius = 1.00
 		splash_torus.rings = 16
 		splash_torus.ring_segments = 6
 		var splash_mat := StandardMaterial3D.new()
 		splash_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-		splash_mat.albedo_color = Color(0.88, 0.97, 1.00, 0.52)
+		splash_mat.albedo_color = Color(0.88, 0.97, 1.00, 0.24)
 		splash_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 		splash_mat.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_DISABLED
 		_splash_ring_mm = MultiMesh.new()
