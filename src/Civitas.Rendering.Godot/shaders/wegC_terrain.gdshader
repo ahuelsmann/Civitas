@@ -438,9 +438,12 @@ void fragment() {
 	vec3 bank_tint = mix(vec3(0.36, 0.32, 0.20), vec3(0.24, 0.30, 0.34), exoplanet_mix);
 	albedo = mix(albedo, mix(albedo * 0.72, bank_tint, 0.38), river_bank_band * 0.78);
 
-	float wet = (1.0 - smoothstep(0.0, 0.42, dist_above_water)) * dry_factor;
-	albedo = mix(albedo, albedo * vec3(0.61, 0.62, 0.64), wet * 0.88);
-	rough = mix(rough, 0.16, wet * 0.86);
+	float earth_shore_mask = dry_factor * (1.0 - titan_mix);
+	float wet = (1.0 - smoothstep(0.0, 0.14, dist_above_water)) * earth_shore_mask;
+	albedo = mix(albedo, albedo * vec3(0.64, 0.65, 0.67), wet * 0.82);
+	// Dry beach sand stays genuinely matte (>= 0.86), narrow wet shoreline stays satin-matte (>= 0.64) — zero metallic glare!
+	rough = mix(rough, max(rough, 0.86), w_sand * (1.0 - wet) * earth_shore_mask);
+	rough = mix(rough, 0.64, wet * 0.85);
 
 	// Animated shallow-water Voronoi caustics (+12% sunlit lift, depth-attenuated, disabled on Mars)
 	float submerged = smoothstep(0.02, -0.05, dist_above_water) * (1.0 - w_swamp * 0.85) * dry_factor;
@@ -543,22 +546,23 @@ void fragment() {
 		}
 	}
 
-	// Analytical World-Space Micro-Bump Relief (dunes, rock strata, snowdrifts & wet-sand coastal sheen — ZERO extra VRAM!)
+	// Analytical World-Space Micro-Bump Relief (dunes, rock strata, snowdrifts — dampened on beaches/wet sand to prevent metallic wave stripes!)
+	float beach_calm = clamp(wet + w_sand * (1.0 - smoothstep(0.06, 0.45, dist_above_water)) * earth_shore_mask, 0.0, 1.0);
 	float bump_fade = smoothstep(220.0, 48.0, cam_dist);
 	if (bump_fade > 0.02) {
 		float b_freq = mix(1.6, 3.2, clamp(w_rock + w_sand * 0.6, 0.0, 1.0));
 		float b_h0 = vnoise(wp_xz * b_freq + stroke_warp * 0.25);
 		float b_hx = vnoise((wp_xz + vec2(0.18, 0.0)) * b_freq + stroke_warp * 0.25);
 		float b_hz = vnoise((wp_xz + vec2(0.0, 0.18)) * b_freq + stroke_warp * 0.25);
-		float b_amp = mix(0.28, 0.68, clamp(w_rock * 0.9 + w_sand * 0.55 + w_snow * 0.45, 0.0, 1.0)) * bump_fade;
+		float b_amp = mix(0.28, 0.68, clamp(w_rock * 0.9 + w_sand * 0.55 + w_snow * 0.45, 0.0, 1.0)) * bump_fade * (1.0 - beach_calm * 0.78);
 		vec3 micro_n = normalize(vec3((b_h0 - b_hx) * b_amp, 1.0, (b_h0 - b_hz) * b_amp));
 		NORMAL_MAP = vec3(micro_n.x * 0.5 + 0.5, micro_n.z * 0.5 + 0.5, micro_n.y * 0.5 + 0.5);
-		NORMAL_MAP_DEPTH = 0.55 * bump_fade;
+		NORMAL_MAP_DEPTH = 0.55 * bump_fade * (1.0 - beach_calm * 0.65);
 	}
-	// Wet-sand coastal darkening + glossy low roughness right where waves touch the beach!
-	float wet_shore_rim = smoothstep(0.26, 0.02, dist_above_water) * smoothstep(-0.15, 0.03, dist_above_water) * (1.0 - mars_mix) * (1.0 - airless);
-	final_albedo *= mix(1.0, 0.78, wet_shore_rim * 0.85);
-	rough = mix(rough, 0.26, wet_shore_rim * 0.82);
+	// Narrow wet-sand coastal darkening right at the waterline (matte-satin roughness >= 0.64, never mirror-glossy!)
+	float wet_shore_rim = smoothstep(0.14, 0.01, dist_above_water) * smoothstep(-0.10, 0.02, dist_above_water) * earth_shore_mask;
+	final_albedo *= mix(1.0, 0.82, wet_shore_rim * 0.80);
+	rough = max(rough, mix(0.15, 0.64, wet_shore_rim));
 
 	float dry_edge_blend = max(mars_edge_blend, moon_edge_blend);
 	ALBEDO = clamp(final_albedo, vec3(0.02), vec3(0.98));
@@ -566,7 +570,7 @@ void fragment() {
 	ROUGHNESS = clamp(rough, 0.15, 0.95);
 	AO = mix(clamp(mix(0.45, 1.0, ao_v), 0.38, 1.0), 1.0, dry_edge_blend);
 	METALLIC = 0.0;
-	SPECULAR = mix(mix(0.16, 0.58, wet), 0.10, dry_edge_blend);
+	SPECULAR = mix(mix(0.14, 0.24, wet), 0.10, dry_edge_blend);
 	// Subtle non-blinding snow subsurface glow (#124-4)
 	float snow_total = clamp(w_snow + seasonal_snow_cover * 0.75, 0.0, 1.0);
 	BACKLIGHT = vec3(0.14, 0.18, 0.22) * snow_total;
