@@ -11,9 +11,9 @@ extends RefCounted
 # Quick [M] Audio: AN/AUS toggle; automatically silent in --auto-quit / --test-zoom-transitions runs.
 
 const SAMPLE_RATE := 22050.0
-const BUFFER_LENGTH := 0.28
+const BUFFER_LENGTH := 0.85
 const DEFAULT_VOLUME_DB := -20.0
-const MAX_FRAMES_PER_TICK := 1024
+const MAX_FRAMES_PER_TICK := 8192
 
 var _player: AudioStreamPlayer
 var _playback: AudioStreamGeneratorPlayback
@@ -265,10 +265,10 @@ func update(delta: float) -> void:
 			_lp_wind2 += (_lp_wind - _lp_wind2) * 0.075
 			var wind := _lp_wind2 * breeze_lfo * 0.16
 
-			# Rolling distant ocean surf swells (slow 8-10s stereo wave rhythm!)
-			var wave_cycle := pow(0.5 + 0.5 * sin(_sample_clock * 0.68 + sin(_sample_clock * 0.17) * 1.2), 2.6)
-			_lp_wave += (white - _lp_wave) * 0.095
-			var wave_sig := _lp_wave * wave_cycle * 0.15 * (1.0 - _w_rain * 0.5)
+			# Gentle distant ocean surf swells (slow 14s calm stereo wave rhythm — soft & smooth!)
+			var wave_cycle := pow(0.5 + 0.5 * sin(_sample_clock * 0.42 + sin(_sample_clock * 0.13) * 1.1), 2.2)
+			_lp_wave += (white - _lp_wave) * 0.065
+			var wave_sig := _lp_wave * wave_cycle * 0.075 * (1.0 - _w_rain * 0.5)
 			var wave_pan := sin(_sample_clock * 0.19) * 0.42
 			var wave_l := wave_sig * (0.55 - wave_pan * 0.40)
 			var wave_r := wave_sig * (0.55 + wave_pan * 0.40)
