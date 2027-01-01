@@ -325,6 +325,77 @@ static func _build_terrain_mesh(hm: PackedFloat32Array, n: int, min_x: float, ma
 	return mesh
 
 
+static func _build_chunked_terrain_meshes(hm: PackedFloat32Array, n: int, min_x: float, max_x: float, min_z: float, max_z: float, chunks_x: int = 4, chunks_z: int = 2) -> Array:
+	var dx := (max_x - min_x) / float(n - 1)
+	var dz := (max_z - min_z) / float(n - 1)
+	var inv_n := 1.0 / float(n - 1)
+	var meshes: Array = []
+
+	for cz in range(chunks_z):
+		var z0 := int((cz * (n - 1)) / chunks_z)
+		var z1 := int(((cz + 1) * (n - 1)) / chunks_z)
+		var nz := z1 - z0 + 1
+		for cx in range(chunks_x):
+			var x0 := int((cx * (n - 1)) / chunks_x)
+			var x1 := int(((cx + 1) * (n - 1)) / chunks_x)
+			var nx := x1 - x0 + 1
+
+			var verts := PackedVector3Array()
+			var norms := PackedVector3Array()
+			var uvs := PackedVector2Array()
+			var indices := PackedInt32Array()
+			verts.resize(nx * nz)
+			norms.resize(nx * nz)
+			uvs.resize(nx * nz)
+			indices.resize((nx - 1) * (nz - 1) * 6)
+
+			for lz in range(nz):
+				var iz := z0 + lz
+				var vz := float(iz) * inv_n
+				var wz := min_z + float(iz) * dz
+				for lx in range(nx):
+					var ix := x0 + lx
+					var lidx := lz * nx + lx
+					var gidx := iz * n + ix
+					var vx := float(ix) * inv_n
+					var wx := min_x + float(ix) * dx
+					verts[lidx] = Vector3(wx, hm[gidx], wz)
+					uvs[lidx] = Vector2(vx, vz)
+
+					var hl := hm[iz * n + maxi(ix - 1, 0)]
+					var hr := hm[iz * n + mini(ix + 1, n - 1)]
+					var hu := hm[maxi(iz - 1, 0) * n + ix]
+					var hd := hm[mini(iz + 1, n - 1) * n + ix]
+					norms[lidx] = Vector3(hl - hr, 2.0 * dx, hu - hd).normalized()
+
+			var ii := 0
+			for lz in range(nz - 1):
+				for lx in range(nx - 1):
+					var a := lz * nx + lx
+					var b := a + 1
+					var c := a + nx
+					var d := c + 1
+					indices[ii] = a
+					indices[ii + 1] = b
+					indices[ii + 2] = c
+					indices[ii + 3] = b
+					indices[ii + 4] = d
+					indices[ii + 5] = c
+					ii += 6
+
+			var arrays := []
+			arrays.resize(Mesh.ARRAY_MAX)
+			arrays[Mesh.ARRAY_VERTEX] = verts
+			arrays[Mesh.ARRAY_NORMAL] = norms
+			arrays[Mesh.ARRAY_TEX_UV] = uvs
+			arrays[Mesh.ARRAY_INDEX] = indices
+
+			var mesh := ArrayMesh.new()
+			mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+			meshes.append(mesh)
+	return meshes
+
+
 static func _fbm(x: float, z: float) -> float:
 	var v := 0.50
 	v += 0.25 * sin(x * 0.85 + 0.7) * cos(z * 0.78 - 0.5)
@@ -348,7 +419,7 @@ static func generate_real_world_earth(loader: RefCounted) -> Dictionary:
 	if loader == null:
 		return {}
 	var t0 := Time.get_ticks_msec()
-	const RW_N := 224
+	const RW_N := 320
 	if _rw_poly_cache.is_empty():
 		_rw_poly_cache = _build_real_world_polygons()
 
@@ -426,6 +497,12 @@ static func generate_real_world_earth(loader: RefCounted) -> Dictionary:
 				var inland_t := clampf(land * 20.0, 0.0, 1.0)
 				var smooth_inland := inland_t * inland_t * (3.0 - 2.0 * inland_t)
 				var raw_hill := 0.24 + smooth_inland * (0.52 + n_macro_h * 0.85 + n_hills * 0.72) + n_detail * 12.0
+				# Wave B: Crisp Humankind-style stepped highland plateau ledges (l1 lowland -> escarpment -> l2 plateau)
+				if raw_hill > 0.78:
+					var st_u := clampf((raw_hill - 0.78) / 1.15, 0.0, 1.0)
+					var st_f := st_u * 2.0
+					var terraced := (floorf(st_f) + smoothstep(0.24, 0.76, fposmod(st_f, 1.0))) * 0.5
+					raw_hill = lerpf(raw_hill, 0.78 + terraced * 1.18, 0.42)
 				h = raw_hill
 
 				# Sleek, iconic, majestic Mountain Spines (1-2 hexes wide — framed by lush green foothills, NEVER thick walls!)
@@ -554,7 +631,7 @@ static func generate_real_world_earth(loader: RefCounted) -> Dictionary:
 			for ix in range(1, RW_N - 1):
 				var idx := row_o + ix
 				var hc := hm[idx]
-				if absf(hc) < 0.95:
+				if absf(hc) < 0.65:
 					hm_tmp[idx] = hc * 0.44 + (hm[idx - 1] + hm[idx + 1] + hm[idx - RW_N] + hm[idx + RW_N]) * 0.14
 				else:
 					hm_tmp[idx] = hc
@@ -563,7 +640,7 @@ static func generate_real_world_earth(loader: RefCounted) -> Dictionary:
 			for ix in range(1, RW_N - 1):
 				hm[row_o + ix] = hm_tmp[row_o + ix]
 
-	var mesh := _build_terrain_mesh(hm, RW_N, min_x, max_x, min_z, max_z)
+	var chunk_meshes := _build_chunked_terrain_meshes(hm, RW_N, min_x, max_x, min_z, max_z, 4, 2)
 	loader.grid_n = RW_N
 	loader._hm_data = hm
 	loader._coast_sdf_img = coast_img
@@ -601,13 +678,15 @@ static func generate_real_world_earth(loader: RefCounted) -> Dictionary:
 		elif _is_geo_desert(lon, lat, n_h) and nile_tile_d > 3.6:
 			# Rich desert diversity (ZERO monotonous sand slabs!): dunes, oases, savanna fringes, rocky mesas & red canyons
 			var n_d2 := _fbm(u * 62.0 - 4.7, v * 52.0 + 3.9)
-			if n_reg > 0.78:
+			var q_d := int(tile.get("q", 0))
+			var r_d := int(tile.get("r", 0))
+			if n_reg > 0.72 and ((q_d * 7 + r_d * 13) % 13 == 0):
 				tile["biome"] = "desertOasis"
-			elif n_reg < 0.14:
+			elif n_reg < 0.16:
 				tile["biome"] = "redCanyon"
-			elif n_d2 > 0.76:
+			elif n_d2 > 0.74:
 				tile["biome"] = "acaciaSavanna"
-			elif n_d2 < 0.16:
+			elif n_d2 < 0.18:
 				tile["biome"] = "rockyMesa"
 			else:
 				tile["biome"] = "desertDunes"
@@ -909,10 +988,10 @@ static func generate_real_world_earth(loader: RefCounted) -> Dictionary:
 
 	_sync_tile_labels(loader)
 	var elapsed_ms := Time.get_ticks_msec() - t0
-	print("[Civitas3] Live 3D Real World Earth Map generated in %d ms (144x144)" % elapsed_ms)
+	print("[Civitas3] Live 3D Real World Earth Map generated in %d ms (%dx%d, 4x2 chunks)" % [elapsed_ms, RW_N, RW_N])
 
 	return {
-		"mesh": mesh,
+		"meshes": chunk_meshes,
 		"splat_a": ImageTexture.create_from_image(splat_a_img),
 		"splat_b": ImageTexture.create_from_image(splat_b_img),
 		"coast_sdf": ImageTexture.create_from_image(coast_img),

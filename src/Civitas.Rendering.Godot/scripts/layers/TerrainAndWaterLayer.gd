@@ -106,7 +106,20 @@ func _apply_base_terrain_params(loader: BlueprintLoader) -> void:
 
 func _build_terrain(parent: Node3D, loader: BlueprintLoader) -> bool:
 	var root_node: Node3D
-	if not _proc_terrain.is_empty() and _proc_terrain.get("mesh") is Mesh:
+	if not _proc_terrain.is_empty() and _proc_terrain.get("meshes") is Array and not (_proc_terrain["meshes"] as Array).is_empty():
+		root_node = Node3D.new()
+		root_node.name = "TerrainContinentMesh"
+		var chunk_arr: Array = _proc_terrain["meshes"]
+		for ci in range(chunk_arr.size()):
+			var c_mesh: Mesh = chunk_arr[ci] as Mesh
+			if c_mesh == null:
+				continue
+			var cmi := MeshInstance3D.new()
+			cmi.name = "TerrainChunk_%d" % ci
+			cmi.mesh = c_mesh
+			root_node.add_child(cmi)
+		parent.add_child(root_node)
+	elif not _proc_terrain.is_empty() and _proc_terrain.get("mesh") is Mesh:
 		var mi := MeshInstance3D.new()
 		mi.name = "TerrainContinentMesh"
 		mi.mesh = _proc_terrain["mesh"] as Mesh

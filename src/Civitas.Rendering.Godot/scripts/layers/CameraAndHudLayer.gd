@@ -515,18 +515,23 @@ func update(delta: float) -> void:
 	var tgt_log := log(maxf(0.01, _target_dist))
 	var next_dist := exp(lerpf(cur_log, tgt_log, zoom_blend))
 	_current_dist = _target_dist if absf(next_dist - _target_dist) <= 1e-4 else next_dist
-	if _zoom_anchor_active and absf(_zoom_anchor_ray_dir.y) > 0.01:
+	if _zoom_anchor_active:
 		var cos_p := cos(_current_pitch)
 		var offset_dir := Vector3(sin(_current_yaw) * cos_p, sin(_current_pitch), cos(_current_yaw) * cos_p)
-		var t_cur := (_zoom_anchor_plane_y - (_current_focus.y + offset_dir.y * _current_dist)) / _zoom_anchor_ray_dir.y
-		if t_cur > 0.0:
-			var cur_cam_pos := _zoom_anchor_world - _zoom_anchor_ray_dir * t_cur
-			_current_focus = Vector3(
-				clampf(cur_cam_pos.x - offset_dir.x * _current_dist, -_pan_limit_x, _pan_limit_x),
-				_current_focus.y,
-				clampf(cur_cam_pos.z - offset_dir.z * _current_dist, -_pan_limit_z, _pan_limit_z)
-			)
-		if absf(_current_dist - _target_dist) <= 1e-3:
+		var cam_z := offset_dir
+		var cam_x := Vector3(cos(_current_yaw), 0.0, -sin(_current_yaw))
+		var cam_y := cam_z.cross(cam_x)
+		var cur_ray_dir := (cam_x * _zoom_anchor_ray_dir.x + cam_y * _zoom_anchor_ray_dir.y + cam_z * _zoom_anchor_ray_dir.z).normalized()
+		if absf(cur_ray_dir.y) > 0.01:
+			var t_cur := (_zoom_anchor_plane_y - (_current_focus.y + offset_dir.y * _current_dist)) / cur_ray_dir.y
+			if t_cur > 0.0:
+				var cur_cam_pos := _zoom_anchor_world - cur_ray_dir * t_cur
+				_current_focus = Vector3(
+					clampf(cur_cam_pos.x - offset_dir.x * _current_dist, -_pan_limit_x, _pan_limit_x),
+					_current_focus.y,
+					clampf(cur_cam_pos.z - offset_dir.z * _current_dist, -_pan_limit_z, _pan_limit_z)
+				)
+		if absf(_current_dist - _target_dist) <= 1e-3 and absf(_current_pitch - _target_pitch) <= 1e-3:
 			_zoom_anchor_active = false
 	else:
 		_current_focus = _current_focus.lerp(_target_focus, t)
@@ -728,9 +733,10 @@ func _zoom_toward_mouse(screen_pos: Vector2, zoom_factor: float) -> void:
 	if t_hit <= 0.0:
 		return
 	var anchor_world := origin + ray_dir * t_hit
+	var local_ray := cam.global_basis.inverse() * ray_dir
 	_zoom_anchor_active = true
 	_zoom_anchor_world = anchor_world
-	_zoom_anchor_ray_dir = ray_dir
+	_zoom_anchor_ray_dir = local_ray
 	_zoom_anchor_plane_y = plane_y
 
 	# Dynamic Civ 7 / Humankind "Weite" pitch curve: glides smoothly down to a sweeping 33° horizon vista
@@ -741,15 +747,19 @@ func _zoom_toward_mouse(screen_pos: Vector2, zoom_factor: float) -> void:
 
 	var cos_p := cos(_target_pitch)
 	var offset_dir := Vector3(sin(_target_yaw) * cos_p, sin(_target_pitch), cos(_target_yaw) * cos_p)
-	var t_new := (plane_y - (_target_focus.y + offset_dir.y * new_dist)) / ray_dir.y
-	if t_new > 0.0:
-		var new_cam_pos := anchor_world - ray_dir * t_new
-		_target_focus = Vector3(
-			new_cam_pos.x - offset_dir.x * new_dist,
-			_target_focus.y,
-			new_cam_pos.z - offset_dir.z * new_dist
-		)
-		_clamp_focus()
+	var tgt_x := Vector3(cos(_target_yaw), 0.0, -sin(_target_yaw))
+	var tgt_y := offset_dir.cross(tgt_x)
+	var new_ray_dir := (tgt_x * local_ray.x + tgt_y * local_ray.y + offset_dir * local_ray.z).normalized()
+	if absf(new_ray_dir.y) > 0.01:
+		var t_new := (plane_y - (_target_focus.y + offset_dir.y * new_dist)) / new_ray_dir.y
+		if t_new > 0.0:
+			var new_cam_pos := anchor_world - new_ray_dir * t_new
+			_target_focus = Vector3(
+				new_cam_pos.x - offset_dir.x * new_dist,
+				_target_focus.y,
+				new_cam_pos.z - offset_dir.z * new_dist
+			)
+			_clamp_focus()
 
 
 func select_hex(q: int, r: int) -> void:

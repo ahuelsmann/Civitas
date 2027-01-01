@@ -468,6 +468,8 @@ func _process(delta: float) -> void:
 		"surface":
 			if _props:
 				_props.update(_elapsed_time, _active_time == "day")
+				if _cam_hud and _cam_hud.cam:
+					_props.update_chunk_shadows(_cam_hud.cam.global_position, delta, _auto_quit and _frame_in_shot < 4)
 			if _cam_hud:
 				_cam_hud.update(delta)
 				if _resource_overlay:
