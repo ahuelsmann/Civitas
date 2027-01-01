@@ -1078,6 +1078,8 @@ func _populate_all_tiles(loader: BlueprintLoader) -> void:
 			_populate_tile_resource(rng, loader, tile)
 			continue
 
+		var decor_hero_slot: bool = (not is_mega) or (str(tile.get("resource", "none")) != "none") or (((q * 7 + r * 13) & 3) == 0)
+
 		match biome:
 			"oakForest":
 				_populate_overlapping_forest(rng, loader, cx, cz, "oak", tree_count, 1.24 if is_mega else 0.96, 2.05 if is_mega else 1.62, true)
@@ -1088,7 +1090,11 @@ func _populate_all_tiles(loader: BlueprintLoader) -> void:
 			"crimsonMapleGrove":
 				_populate_crimson_maple_grove(rng, loader, cx, cz, tree_count)
 			"lavenderMeadow":
-				_populate_lavender_meadow(rng, loader, cx, cz, flower_count)
+				# Decoration-only anti-clumping: logical tile["biome"] & yields stay 100% unchanged!
+				if decor_hero_slot:
+					_populate_lavender_meadow(rng, loader, cx, cz, flower_count)
+				else:
+					_populate_feathered_meadow(rng, loader, cx, cz, flower_count)
 			"pineTaiga":
 				if (not is_large) and q == 3 and r == 0:
 					_populate_alpine_pine_foothills(rng, loader, cx, cz)
@@ -1097,7 +1103,10 @@ func _populate_all_tiles(loader: BlueprintLoader) -> void:
 			"tropicalJungle":
 				_populate_tropical_jungle(rng, loader, cx, cz, tree_count - 1)
 			"wineHills":
-				_populate_curved_vineyard_terraces(rng, loader, cx, cz)
+				if decor_hero_slot:
+					_populate_curved_vineyard_terraces(rng, loader, cx, cz)
+				else:
+					_populate_feathered_meadow(rng, loader, cx, cz, flower_count)
 			"goldenWheat":
 				_populate_feathered_wheat(rng, loader, cx, cz, wheat_count)
 			"wildflowerMeadow":
@@ -1139,7 +1148,10 @@ func _populate_all_tiles(loader: BlueprintLoader) -> void:
 			"bambooGrove":
 				_populate_bamboo_grove(rng, loader, cx, cz)
 			"sunflowerMeadow":
-				_populate_sunflower_meadow(rng, loader, cx, cz)
+				if decor_hero_slot:
+					_populate_sunflower_meadow(rng, loader, cx, cz)
+				else:
+					_populate_feathered_meadow(rng, loader, cx, cz, flower_count)
 			"geyserBasin":
 				_populate_geyser_basin(rng, loader, cx, cz)
 			"basaltCliffs":
