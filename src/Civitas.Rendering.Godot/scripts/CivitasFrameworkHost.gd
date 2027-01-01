@@ -177,6 +177,9 @@ func _ready() -> void:
 	if _active_planet == "earth" or _active_planet == "realworld":
 		_active_exo_profile = {}
 		startup_proc_terrain = ProceduralPlanetTerrainScript.generate_real_world_earth(_loader)
+	elif _active_planet == "mars":
+		_active_exo_profile = {}
+		startup_proc_terrain = ProceduralPlanetTerrainScript.generate_mars_calm(_loader)
 	elif _active_planet == "kepler":
 		var exo_id := _active_planet_body_id if not _active_planet_body_id.is_empty() else "kepler-442b"
 		_active_exo_profile = ExoplanetIdentityGeneratorScript.build_profile(exo_id, _active_planet_display_name)
@@ -623,10 +626,19 @@ func _normalize_planet_key(raw_key: String) -> String:
 	return "kepler"
 
 
+const SHOWCASE_EXO_IDS := ["kepler-442b", "rubin-canyon", "iris-terraces", "smaragd-delta", "karmin-herbst", "alpen-seen"]
+var _showcase_exo_idx: int = 0
+
+
 func _switch_planet(planet_key: String) -> void:
 	var before_state := _capture_history_state() if not _is_applying_history else {}
 	var norm := _normalize_planet_key(planet_key)
-	_active_planet_body_id = "kepler-442b" if norm == "kepler" else ""
+	if norm == "kepler":
+		if _active_planet == "kepler":
+			_showcase_exo_idx = (_showcase_exo_idx + 1) % SHOWCASE_EXO_IDS.size()
+		_active_planet_body_id = SHOWCASE_EXO_IDS[_showcase_exo_idx]
+	else:
+		_active_planet_body_id = ""
 	_active_planet_display_name = ""
 	_active_planet_is_moon = (norm == "moon" or norm == "europa" or norm == "titan")
 	_active_surface_system_id = "kepler" if norm == "kepler" else "sol"
@@ -698,6 +710,8 @@ func _reload_surface_blueprint_atomic(planet_key: String, style_key: String, exp
 	var staged_proc_terrain: Dictionary = {}
 	if planet_key == "earth" or planet_key == "realworld":
 		staged_proc_terrain = ProceduralPlanetTerrainScript.generate_real_world_earth(staged_loader)
+	elif planet_key == "mars":
+		staged_proc_terrain = ProceduralPlanetTerrainScript.generate_mars_calm(staged_loader)
 	elif planet_key == "kepler" and not next_exo_profile.is_empty():
 		staged_proc_terrain = ProceduralPlanetTerrainScript.generate_for_loader(staged_loader, next_exo_profile)
 		ExoplanetIdentityGeneratorScript.apply_to_loader(staged_loader, next_exo_profile)

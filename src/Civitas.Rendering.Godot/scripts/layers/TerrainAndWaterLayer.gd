@@ -22,11 +22,11 @@ func build(parent: Node3D, loader: BlueprintLoader, procedural_terrain: Dictiona
 	if not _build_terrain(parent, loader):
 		return false
 	if loader.is_mars():
-		_build_mars_dry_horizon_skirt(parent, false, false)
+		_build_mars_dry_horizon_skirt(parent, false, false, loader)
 	elif loader.is_moon():
-		_build_mars_dry_horizon_skirt(parent, true, false)
+		_build_mars_dry_horizon_skirt(parent, true, false, loader)
 	elif loader.is_europa():
-		_build_mars_dry_horizon_skirt(parent, true, true)
+		_build_mars_dry_horizon_skirt(parent, true, true, loader)
 	elif loader.is_titan():
 		_build_opaque_ssr_ocean(parent, loader)
 	else:
@@ -216,39 +216,29 @@ func _build_opaque_ssr_ocean(parent: Node3D, loader: BlueprintLoader) -> void:
 	parent.add_child(ocean_mi)
 
 
-func _build_mars_dry_horizon_skirt(parent: Node3D, is_moon: bool = false, is_europa: bool = false) -> void:
+func _build_mars_dry_horizon_skirt(parent: Node3D, is_moon: bool = false, is_europa: bool = false, loader: BlueprintLoader = null) -> void:
 	# Seamless wide dry horizon skirt for Mars (ochre sand), Moon (silver-grey regolith), or Europa (fractured ice)!
-	# On Moon/Europa, build a hollow frame outside the 12x12 bounds ([-41.5..41.5] x [-37.5..37.5]) so
-	# sunken craters/fissures are NEVER intersected by the horizon skirt!
-	var mesh_to_use: Mesh
-	if is_moon or is_europa:
-		var st := SurfaceTool.new()
-		st.begin(Mesh.PRIMITIVE_TRIANGLES)
-		var ix := 41.2
-		var iz := 37.2
-		var ox := 580.0
-		var oz := 580.0
-		# 4 outer strips (North, South, West, East) leaving the interior 12x12 crater zone completely open!
-		var quads := [
-			[Vector3(-ox, 0.0, -oz), Vector3(ox, 0.0, -oz), Vector3(ox, 0.0, -iz), Vector3(-ox, 0.0, -iz)], # North
-			[Vector3(-ox, 0.0, iz),  Vector3(ox, 0.0, iz),  Vector3(ox, 0.0, oz),  Vector3(-ox, 0.0, oz)],  # South
-			[Vector3(-ox, 0.0, -iz), Vector3(-ix, 0.0, -iz), Vector3(-ix, 0.0, iz), Vector3(-ox, 0.0, iz)], # West
-			[Vector3(ix, 0.0, -iz),  Vector3(ox, 0.0, -iz), Vector3(ox, 0.0, iz),  Vector3(ix, 0.0, iz)],   # East
-		]
-		for q in quads:
-			st.set_normal(Vector3.UP); st.add_vertex(q[0])
-			st.set_normal(Vector3.UP); st.add_vertex(q[1])
-			st.set_normal(Vector3.UP); st.add_vertex(q[2])
-			st.set_normal(Vector3.UP); st.add_vertex(q[0])
-			st.set_normal(Vector3.UP); st.add_vertex(q[2])
-			st.set_normal(Vector3.UP); st.add_vertex(q[3])
-		mesh_to_use = st.commit()
-	else:
-		var plane := PlaneMesh.new()
-		plane.size = Vector2(1200.0, 1200.0)
-		plane.subdivide_width = 16
-		plane.subdivide_depth = 16
-		mesh_to_use = plane
+	# Always build a hollow outer frame outside the terrain bounds so sunken canyons & craters are NEVER clipped!
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var ix := (absf(loader.max_x) - 1.2) if loader != null else (41.2 if (is_moon or is_europa) else 74.5)
+	var iz := (absf(loader.max_z) - 1.2) if loader != null else (37.2 if (is_moon or is_europa) else 64.5)
+	var ox := 620.0
+	var oz := 620.0
+	var quads := [
+		[Vector3(-ox, 0.0, -oz), Vector3(ox, 0.0, -oz), Vector3(ox, 0.0, -iz), Vector3(-ox, 0.0, -iz)], # North
+		[Vector3(-ox, 0.0, iz),  Vector3(ox, 0.0, iz),  Vector3(ox, 0.0, oz),  Vector3(-ox, 0.0, oz)],  # South
+		[Vector3(-ox, 0.0, -iz), Vector3(-ix, 0.0, -iz), Vector3(-ix, 0.0, iz), Vector3(-ox, 0.0, iz)], # West
+		[Vector3(ix, 0.0, -iz),  Vector3(ox, 0.0, -iz), Vector3(ox, 0.0, iz),  Vector3(ix, 0.0, iz)],   # East
+	]
+	for q in quads:
+		st.set_normal(Vector3.UP); st.add_vertex(q[0])
+		st.set_normal(Vector3.UP); st.add_vertex(q[1])
+		st.set_normal(Vector3.UP); st.add_vertex(q[2])
+		st.set_normal(Vector3.UP); st.add_vertex(q[0])
+		st.set_normal(Vector3.UP); st.add_vertex(q[2])
+		st.set_normal(Vector3.UP); st.add_vertex(q[3])
+	var mesh_to_use: Mesh = st.commit()
 
 	mars_horizon_mat = ShaderMaterial.new()
 	mars_horizon_mat.shader = load("res://shaders/wegC_mars_horizon.gdshader")

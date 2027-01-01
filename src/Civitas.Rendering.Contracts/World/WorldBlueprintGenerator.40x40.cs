@@ -50,9 +50,9 @@ public static partial class WorldBlueprintGenerator
     /// </summary>
     public static WorldMapBlueprint CreateShowcase40x40GrandContinent(IGraphicStyleProfile? profile = null)
     {
-        const int width = 64;
-        const int height = 48;
-        const int seed = 13064;
+        const int width = 80;
+        const int height = 56;
+        const int seed = 13080;
         GraphicStyleProfileSnapshot style = GraphicStyleProfileSnapshot.FromProfile(profile ?? TinyGladeStylizedProfile.Instance);
 
         HexCoord[][] tributaries =

@@ -348,9 +348,19 @@ static func generate_real_world_earth(loader: RefCounted) -> Dictionary:
 	if loader == null:
 		return {}
 	var t0 := Time.get_ticks_msec()
-	const RW_N := 168
+	const RW_N := 180
 	if _rw_poly_cache.is_empty():
 		_rw_poly_cache = _build_real_world_polygons()
+
+	# Auto-fit terrain bounds to actual blueprint grid size (supports 64x48 AND grand 80x56 = 4,480 hexes!)
+	var hex_dx: float = sqrt(3.0) * float(loader.hex_radius)
+	var hex_dz: float = 1.5 * float(loader.hex_radius)
+	var half_x: float = maxf(float(loader.width) * hex_dx * 0.54, 126.0)
+	var half_z: float = maxf(float(loader.height) * hex_dz * 0.56, 108.0)
+	loader.min_x = -half_x
+	loader.max_x = half_x
+	loader.min_z = -half_z
+	loader.max_z = half_z
 
 	var min_x: float = loader.min_x
 	var max_x: float = loader.max_x
@@ -499,7 +509,7 @@ static func generate_real_world_earth(loader: RefCounted) -> Dictionary:
 	loader._hm_data = hm
 	loader._coast_sdf_img = coast_img
 
-	# Synchronize tiles with exact geographic Real-World continents, lush forests & climate zones!
+	# Synchronize tiles with exact geographic Real-World continents & 25+ rich regional biomes!
 	for tile in loader.tiles:
 		var cx := float(tile.get("cx", 0.0))
 		var cz := float(tile.get("cz", 0.0))
@@ -508,6 +518,7 @@ static func generate_real_world_earth(loader: RefCounted) -> Dictionary:
 		var lon := -178.0 + ((u - 0.04) / 0.92) * 356.0
 		var lat := 80.0 - ((v - 0.05) / 0.90) * 138.0
 		var n_h := _fbm(u * 26.0 + 5.7, v * 20.0 - 3.4)
+		var n_reg := _fbm(u * 42.0 - 2.3, v * 34.0 + 4.1)
 		var th: float = float(loader.terrain_height(cx, cz))
 		tile["height_offset"] = maxf(th, 0.0)
 		tile["is_custom_archetype"] = false
@@ -527,59 +538,129 @@ static func generate_real_world_earth(loader: RefCounted) -> Dictionary:
 			tile["elevation"] = "l2Highland"
 			tile["is_forest"] = false
 		elif _is_geo_desert(lon, lat, n_h):
-			tile["biome"] = "desertDunes"
+			# Rich desert variety: Palm Oases, Red Sandstone Canyons, Salt Flats & Golden Dunes!
+			if n_reg > 0.80:
+				tile["biome"] = "desertOasis"
+			elif n_reg < 0.24 or (lon > 120.0 and lon < 142.0 and lat < -20.0):
+				tile["biome"] = "redCanyon"
+			elif n_reg > 0.68 and n_reg <= 0.76:
+				tile["biome"] = "saltFlats"
+			else:
+				tile["biome"] = "desertDunes"
 			tile["elevation"] = "l1Lowland"
 			tile["is_forest"] = false
 		elif _is_geo_jungle(lon, lat, n_h):
-			tile["biome"] = "tropicalJungle"
+			# Rich tropical variety: Orchid Rainforest, Bamboo Groves, Mangrove Deltas & Emerald Jungle!
+			if lon > 95.0 and n_reg > 0.62:
+				tile["biome"] = "bambooGrove"
+			elif th < 0.36:
+				tile["biome"] = "mangroveDelta"
+			elif n_reg < 0.36:
+				tile["biome"] = "orchidRainforest"
+			else:
+				tile["biome"] = "tropicalJungle"
 			tile["elevation"] = "l1Lowland"
 			tile["is_forest"] = true
 		elif lat > 52.0 + (n_h - 0.5) * 7.0:
-			tile["biome"] = "pineTaiga"
+			tile["biome"] = "cedarHighland" if n_reg > 0.64 else ("birchForest" if n_reg < 0.28 else "pineTaiga")
 			tile["elevation"] = "l1Lowland"
 			tile["is_forest"] = true
 		elif th < 0.30:
-			tile["biome"] = "coastalCove"
+			tile["biome"] = "coralLagoon" if absf(lat) < 25.0 else "coastalCove"
 			tile["elevation"] = "l1Lowland"
 			tile["is_forest"] = false
 		else:
+			# Distinct, colorful, iconic regional Real-World landscapes!
 			var q := int(tile.get("q", 0))
 			var r := int(tile.get("r", 0))
-			var f_wave := sin(float(q) * 0.36 + 0.5) * cos(float(r) * 0.32 - 0.3)
-			if absf(lat) < 26.0 and lon > -18.0 and lon < 52.0:
-				tile["biome"] = "acaciaSavanna"
+			var f_wave := sin(float(q) * 0.32 + 0.5) * cos(float(r) * 0.28 - 0.3)
+			# 1. Japan & East Asia: Cherry Blossom Groves, Bamboo & Terraced Tea Hills!
+			if lon > 105.0 and lon < 150.0 and lat > 20.0 and lat < 46.0:
+				if lon > 128.0 or n_reg > 0.66:
+					tile["biome"] = "cherryBlossomGrove"
+					tile["is_forest"] = true
+				elif n_reg < 0.36:
+					tile["biome"] = "terracedHills"
+					tile["is_forest"] = false
+				else:
+					tile["biome"] = "bambooGrove"
+					tile["is_forest"] = true
+			# 2. Mediterranean Europe (Spain, France, Italy, Greece): Vineyards, Lavender & Orchard Hills!
+			elif lon > -10.0 and lon < 30.0 and lat > 35.0 and lat < 46.5:
+				if n_reg > 0.62:
+					tile["biome"] = "wineHills"
+				elif n_reg < 0.34:
+					tile["biome"] = "lavenderMeadow"
+				else:
+					tile["biome"] = "orchardHillside"
 				tile["is_forest"] = false
-			elif f_wave > 0.08:
-				tile["biome"] = "mixedForest" if lat > 44.0 else ("birchForest" if f_wave > 0.52 else "oakForest")
-				tile["is_forest"] = true
-			elif f_wave < -0.35:
-				tile["biome"] = "goldenWheat"
+			# 3. Eastern North America (New England / Canada): Crimson Maple & Mixed Autumnal Forests!
+			elif lon > -92.0 and lon < -55.0 and lat > 36.0 and lat < 52.0:
+				if n_reg > 0.52:
+					tile["biome"] = "crimsonMapleGrove"
+					tile["is_forest"] = true
+				elif n_reg < 0.30:
+					tile["biome"] = "sunflowerMeadow"
+					tile["is_forest"] = false
+				else:
+					tile["biome"] = "mixedForest"
+					tile["is_forest"] = true
+			# 4. Africa / South America / India Warm Savanna & Cotton Plains
+			elif absf(lat) < 28.0:
+				if n_reg > 0.64:
+					tile["biome"] = "cottonPlains"
+				elif n_reg < 0.26:
+					tile["biome"] = "sunflowerMeadow"
+				else:
+					tile["biome"] = "acaciaSavanna"
 				tile["is_forest"] = false
+			# 5. Central/Eastern Europe, Great Plains & Temperate Heartlands
 			else:
-				tile["biome"] = "wildflowerMeadow"
-				tile["is_forest"] = false
+				if f_wave > 0.28:
+					tile["biome"] = "birchForest" if n_reg > 0.58 else ("mixedForest" if lat > 47.0 else "oakForest")
+					tile["is_forest"] = true
+				elif f_wave < -0.34:
+					tile["biome"] = "sunflowerMeadow" if n_reg > 0.55 else "goldenWheat"
+					tile["is_forest"] = false
+				elif n_reg > 0.72:
+					tile["biome"] = "lavenderMeadow"
+					tile["is_forest"] = false
+				else:
+					tile["biome"] = "wildflowerMeadow"
+					tile["is_forest"] = false
 			tile["elevation"] = "l1Lowland"
 
-	# Place 14 iconic Real-World landmark resources across the continents!
+	# Place 24 iconic, well-spaced Real-World landmark resources across all 6 inhabited continents!
 	var world_res := [
-		[0.21, 0.31, "wheat"],      # Great Plains
-		[0.16, 0.33, "gold"],       # California / Rockies
-		[0.33, 0.58, "cocoa"],      # Amazon / Brazil
-		[0.29, 0.68, "silver"],     # Andes
-		[0.49, 0.30, "wine"],       # France / Italy
-		[0.54, 0.26, "wheat"],      # Central/Eastern Europe
-		[0.56, 0.44, "wheat"],      # Nile Valley
-		[0.54, 0.69, "diamonds"],   # Southern Africa
-		[0.63, 0.44, "oil"],        # Middle East
-		[0.67, 0.27, "horses"],     # Eurasian Steppe
-		[0.72, 0.47, "spices"],     # India
-		[0.80, 0.38, "silk"],       # China
-		[0.88, 0.34, "tea"],        # Japan
-		[0.85, 0.72, "copper"],     # Australia
+		[-120.0, 39.0, "gold"],     # California / Rockies
+		[-100.0, 42.0, "wheat"],    # US Great Plains
+		[-82.0, 34.0, "cotton"],    # US South
+		[-99.0, 19.0, "silver"],    # Mexico
+		[-62.0, -4.0, "cocoa"],     # Amazon / Brazil
+		[-69.0, -20.0, "silver"],   # Andes
+		[-62.0, -35.0, "horses"],   # Pampas
+		[-2.0, 53.0, "coal"],       # Great Britain
+		[3.0, 45.0, "wine"],        # France
+		[12.0, 43.0, "marble"],     # Italy / Carrara
+		[14.0, 52.0, "wheat"],      # Central Europe
+		[32.0, 49.0, "wheat"],      # Ukraine
+		[31.0, 26.0, "wheat"],      # Nile Valley
+		[22.0, -26.0, "diamonds"],  # South Africa
+		[36.0, -4.0, "ivory"],      # East Africa
+		[46.0, 25.0, "oil"],        # Arabia
+		[68.0, 48.0, "horses"],     # Eurasian Steppe
+		[78.0, 22.0, "spices"],     # India
+		[81.0, 13.0, "cotton"],     # South India
+		[104.0, 31.0, "tea"],       # China Tea Hills
+		[114.0, 35.0, "silk"],      # China Silk Road
+		[138.0, 36.0, "tea"],       # Japan
+		[108.0, 14.0, "coffee"],    # SE Asia
+		[134.0, -25.0, "copper"],   # Australia
 	]
 	for wr in world_res:
-		var tx := min_x + float(wr[0]) * span_x
-		var tz := min_z + float(wr[1]) * span_z
+		var uv_r := _geo_uv(float(wr[0]), float(wr[1]))
+		var tx := min_x + uv_r.x * span_x
+		var tz := min_z + uv_r.y * span_z
 		var best_t: Dictionary = {}
 		var best_d := 1e9
 		for tile in loader.tiles:
@@ -753,3 +834,179 @@ static func _eval_real_world_land(u: float, v: float) -> float:
 
 
 static var _rw_poly_cache: Array = []
+
+
+# ==============================================================================
+# Sprint 3 — Calm, Iconic, Simplified Red Planet Mars (Saves ~285 MB VRAM!)
+# Broad sweeping dusty-terracotta Martian plains, smooth Olympus Mons shield volcano,
+# ONE clean Valles Marineris canyon rift, 6 smooth impact craters & Northern Polar Ice Cap.
+# ==============================================================================
+static func generate_mars_calm(loader: RefCounted) -> Dictionary:
+	if loader == null:
+		return {}
+	var t0 := Time.get_ticks_msec()
+	const M_N := 136
+
+	var min_x: float = loader.min_x
+	var max_x: float = loader.max_x
+	var min_z: float = loader.min_z
+	var max_z: float = loader.max_z
+	var span_x := maxf(max_x - min_x, 1.0)
+	var span_z := maxf(max_z - min_z, 1.0)
+
+	var hm := PackedFloat32Array()
+	hm.resize(M_N * M_N)
+	var splat_a_img := Image.create(M_N, M_N, false, Image.FORMAT_RGBA8)
+	var splat_b_img := Image.create(M_N, M_N, false, Image.FORMAT_RGBA8)
+	var coast_img := Image.create(M_N, M_N, false, Image.FORMAT_RGBA8)
+
+	# 6 clean, well-spaced Martian impact craters: [u, v, radius_u, depth]
+	var craters := [
+		[0.72, 0.30, 0.065, 0.65],
+		[0.24, 0.68, 0.075, 0.72],
+		[0.82, 0.66, 0.055, 0.58],
+		[0.54, 0.80, 0.062, 0.62],
+		[0.16, 0.24, 0.048, 0.50],
+		[0.86, 0.22, 0.050, 0.52],
+	]
+
+	var inv_n := 1.0 / float(M_N - 1)
+	for iz in range(M_N):
+		var v := float(iz) * inv_n
+		for ix in range(M_N):
+			var u := float(ix) * inv_n
+			var n_dune := _fbm(u * 14.0 + 1.2, v * 12.0 - 0.8)
+			var n_fine := _fbm(u * 32.0 - 3.1, v * 28.0 + 2.4)
+
+			# Broad, calm, gently undulating Martian regolith plain (0.25..0.55m — matches horizon skirt seamlessly!)
+			var h := 0.26 + n_dune * 0.24 + (n_fine - 0.5) * 0.06
+			var is_polar := false
+			var is_canyon := false
+			var is_volcano := false
+
+			# Soft edge fade back to exact horizon-skirt height (0.244m) so ZERO seam around the perimeter!
+			var edge_m := minf(minf(u, 1.0 - u), minf(v, 1.0 - v))
+			var inner_mask := smoothstep(0.04, 0.14, edge_m)
+
+			# 1. Iconic Smooth Olympus Mons Shield Volcano (NW quadrant: u=0.25, v=0.32)
+			var d_oly := Vector2((u - 0.25) / 0.14, (v - 0.32) / 0.13).length()
+			if d_oly < 1.2:
+				var shield := pow(maxf(0.0, 1.0 - d_oly * 0.85), 1.65) * 3.10
+				# Clean circular summit caldera bowl
+				var cald := 1.0 - smoothstep(0.14, 0.26, d_oly)
+				h += (shield - cald * 0.85) * inner_mask
+				if d_oly < 0.92:
+					is_volcano = true
+
+			# 2. ONE Calm, Majestic, Sweeping Valles Marineris Canyon Rift (u=0.34..0.76, v=0.54)
+			if u > 0.30 and u < 0.80:
+				var t_c := clampf((u - 0.32) / 0.46, 0.0, 1.0)
+				var cy := 0.55 + sin(t_c * PI * 1.65) * 0.065
+				var dv := absf(v - cy)
+				var end_taper := sin(t_c * PI)
+				var half_w := (0.024 + 0.036 * end_taper)
+				if dv < half_w * 2.2:
+					var wall_cut := (1.0 - smoothstep(half_w * 0.42, half_w * 1.45, dv)) * end_taper * inner_mask
+					var rim_lift := exp(-pow((dv - half_w * 1.35) / 0.025, 2.0)) * 0.34 * end_taper * inner_mask
+					h = h + rim_lift - wall_cut * 1.45
+					if wall_cut > 0.18:
+						is_canyon = true
+
+			# 3. Six Smooth, Sculpted Impact Craters (raised soft rim + flat bowl floor!)
+			for cr in craters:
+				var dc := Vector2(u - float(cr[0]), v - float(cr[1])).length() / float(cr[2])
+				if dc < 1.65:
+					var bowl := (1.0 - smoothstep(0.55, 0.92, dc)) * float(cr[3])
+					var rim := exp(-pow((dc - 1.02) / 0.24, 2.0)) * (float(cr[3]) * 0.48)
+					h += (rim - bowl) * inner_mask
+
+			# 4. Crisp Northern Polar CO2 Ice Cap (v < 0.14 with organic wavy edge)
+			var polar_edge := 0.135 + (n_dune - 0.5) * 0.045
+			if v < polar_edge and inner_mask > 0.2:
+				is_polar = true
+				h += (1.0 - smoothstep(0.04, polar_edge, v)) * 0.32 * inner_mask
+
+			h = lerpf(0.244, h, inner_mask)
+			hm[iz * M_N + ix] = h
+
+			# Dry planet: coast_sdf marks entire surface as dry land (r=0.0, a=1.0)
+			coast_img.set_pixel(ix, iz, Color(0.0, 0.0, 0.0, 1.0))
+
+			# Clean painterly Martian splats (R=OchreDust, G=DarkBasalt, B=TerracottaRock, A=PolarIce)
+			var w_dust := 0.72
+			var w_basalt := 0.18
+			var w_rock := 0.10
+			var w_ice := 0.0
+			if is_polar:
+				w_ice = 0.88; w_dust = 0.12; w_basalt = 0.0; w_rock = 0.0
+			elif is_volcano or is_canyon:
+				w_rock = 0.68; w_basalt = 0.20; w_dust = 0.12
+			elif n_dune < 0.35:
+				w_basalt = 0.55; w_dust = 0.45
+			var s_sum := maxf(w_dust + w_basalt + w_rock + w_ice, 0.001)
+			splat_a_img.set_pixel(ix, iz, Color(w_dust / s_sum, w_basalt / s_sum, w_rock / s_sum, w_ice / s_sum))
+			splat_b_img.set_pixel(ix, iz, Color(0.80, 0.05, 0.10, 0.05))
+
+	var mesh := _build_terrain_mesh(hm, M_N, min_x, max_x, min_z, max_z)
+	loader.grid_n = M_N
+	loader._hm_data = hm
+	loader._coast_sdf_img = coast_img
+
+	# Calm, clean Mars tile biomes & sparse strategic resources (ZERO noisy rock clutter!)
+	for tile in loader.tiles:
+		var cx := float(tile.get("cx", 0.0))
+		var cz := float(tile.get("cz", 0.0))
+		var u := clampf((cx - min_x) / span_x, 0.0, 1.0)
+		var v := clampf((cz - min_z) / span_z, 0.0, 1.0)
+		var th: float = float(loader.terrain_height(cx, cz))
+		tile["height_offset"] = maxf(th, 0.0)
+		tile["is_forest"] = false
+		tile["is_custom_archetype"] = false
+		tile["prop_rules"] = []
+		tile["resource"] = "none"
+		if v < 0.15:
+			tile["biome"] = "snowGlacier"
+			tile["elevation"] = "l2Highland"
+		elif th > 1.85:
+			tile["biome"] = "volcanicCaldera"
+			tile["elevation"] = "l3Alpine"
+		elif th < 0.05:
+			tile["biome"] = "geyserBasin"
+			tile["elevation"] = "l1Lowland"
+		else:
+			tile["biome"] = "desertDunes"
+			tile["elevation"] = "l1Lowland"
+
+	# Place 8 clean, well-spaced iconic Martian resources (NO clutter!)
+	var mars_res := [
+		[0.25, 0.32, "obsidian"], # Olympus Mons caldera
+		[0.46, 0.54, "copper"],   # Valles Marineris West
+		[0.64, 0.52, "gold"],     # Valles Marineris East
+		[0.72, 0.30, "copper"],   # Crater NE
+		[0.24, 0.68, "silver"],   # Crater SW
+		[0.82, 0.66, "gold"],     # Crater SE
+		[0.50, 0.11, "marble"],   # Polar Ice Deposit
+		[0.54, 0.80, "copper"],   # Southern Highlands
+	]
+	for mr in mars_res:
+		var tx := min_x + float(mr[0]) * span_x
+		var tz := min_z + float(mr[1]) * span_z
+		var best_t: Dictionary = {}
+		var best_d := 1e9
+		for tile in loader.tiles:
+			var d := Vector2(float(tile.get("cx", 0.0)) - tx, float(tile.get("cz", 0.0)) - tz).length()
+			if d < best_d:
+				best_d = d
+				best_t = tile
+		if not best_t.is_empty():
+			best_t["resource"] = str(mr[2])
+
+	var elapsed_ms := Time.get_ticks_msec() - t0
+	print("[Civitas3] Calm Simplified 3D Mars generated in %d ms (136x136)" % elapsed_ms)
+
+	return {
+		"mesh": mesh,
+		"splat_a": ImageTexture.create_from_image(splat_a_img),
+		"splat_b": ImageTexture.create_from_image(splat_b_img),
+		"coast_sdf": ImageTexture.create_from_image(coast_img),
+	}

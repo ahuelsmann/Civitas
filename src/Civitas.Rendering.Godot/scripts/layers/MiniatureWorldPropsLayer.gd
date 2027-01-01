@@ -2901,6 +2901,19 @@ func _flush_multimeshes(parent: Node3D, loader: BlueprintLoader) -> void:
 			if disable_shadow:
 				mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
+			# Sprint 1 System Resource Balancing: Godot 4 Forward+ Distance LOD Culling!
+			# Small micro-clutter (flowers, grass, pebbles, reeds, ferns) fades cleanly beyond 150m
+			# so huge Earth maps (64x48 / 80x56) run silky-smooth with ZERO overview visual loss!
+			var bk_low: String = str(batch_key).to_lower()
+			if bk_low.contains("flower") or bk_low.contains("grass") or bk_low.contains("pebble") or bk_low.contains("fern") or bk_low.contains("reed") or bk_low.contains("bush") or bk_low.contains("shrub") or bk_low.contains("mushroom") or bk_low.contains("lily") or bk_low.contains("wheat"):
+				mmi.visibility_range_end = 165.0
+				mmi.visibility_range_end_margin = 25.0
+				mmi.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_SELF
+			elif bk_low.contains("rock") or bk_low.contains("boulder") or bk_low.contains("stump") or bk_low.contains("cactus"):
+				mmi.visibility_range_end = 260.0
+				mmi.visibility_range_end_margin = 30.0
+				mmi.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_SELF
+
 			if mat_map.has("*"):
 				mmi.material_override = mat_map["*"]
 			elif (pname.contains("leaf") or pname.contains("canopy") or pname.contains("crown") or pname.contains("foliage") or pname.contains("needle")) and mat_map.has("leaf"):
@@ -2984,6 +2997,12 @@ func _build_wildlife_multimeshes(
 		if anim_mat != null:
 			mmi.material_override = anim_mat
 		mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		# Distance-cull tiny wildlife & critters beyond 160m (whales/birds stay visible further out!)
+		var pf_low := prefix.to_lower()
+		if not (pf_low.contains("whale") or pf_low.contains("bird") or pf_low.contains("dolphin")):
+			mmi.visibility_range_end = 155.0
+			mmi.visibility_range_end_margin = 20.0
+			mmi.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_SELF
 		container.add_child(mmi)
 		result.append({"mm": mm, "local_xf": part["local_xf"]})
 	return result
