@@ -430,13 +430,13 @@ static func generate_real_world_earth(loader: RefCounted) -> Dictionary:
 				var terraced := raw_hill + sin(raw_hill * 6.2) * 0.045 * smooth_inland
 				h = terraced
 
-				# Exact Geographic Mountain Ranges WITH crisp proportional widths (never giant white pillows!)
-				var rockies := _geo_ridge(lon, lat, -122.0, 55.0, -106.0, 34.0, 3.8)
-				var andes := _geo_ridge(lon, lat, -76.0, 3.0, -70.0, -46.0, 3.4)
-				var alps := _geo_ridge(lon, lat, 7.0, 46.0, 14.2, 46.6, 1.8)
-				var himalayas := _geo_ridge(lon, lat, 73.0, 35.0, 96.0, 28.0, 4.6)
-				var urals := _geo_ridge(lon, lat, 59.0, 64.0, 59.0, 51.0, 3.0)
-				var ethiopia := _geo_ridge(lon, lat, 37.5, 11.5, 40.0, 5.0, 3.8)
+				# Sleek, iconic, majestic Mountain Spines (1-2 hexes wide — framed by lush green foothills, NEVER thick walls!)
+				var rockies := _geo_ridge(lon, lat, -118.0, 55.0, -106.0, 35.0, 2.0)
+				var andes := _geo_ridge(lon, lat, -75.0, 3.0, -70.0, -46.0, 1.6)
+				var alps := _geo_ridge(lon, lat, 7.2, 46.1, 14.0, 46.6, 1.3)
+				var himalayas := _geo_ridge(lon, lat, 74.0, 35.0, 95.0, 28.5, 2.8)
+				var urals := _geo_ridge(lon, lat, 59.0, 64.0, 59.0, 51.0, 1.8)
+				var ethiopia := _geo_ridge(lon, lat, 37.5, 11.5, 39.8, 5.5, 2.2)
 				var atlas := _geo_ridge(lon, lat, -8.0, 31.0, 8.0, 35.0, 2.8)
 				var appalachians := _geo_ridge(lon, lat, -84.0, 34.0, -72.0, 44.0, 3.4)
 				mtn_boost = maxf(maxf(maxf(rockies, andes), maxf(alps, himalayas)), maxf(urals * 0.50, ethiopia * 0.62))
@@ -593,7 +593,7 @@ static func generate_real_world_earth(loader: RefCounted) -> Dictionary:
 			tile["biome"] = "ocean"
 			tile["elevation"] = "l0Ocean"
 			tile["is_forest"] = false
-		elif th > 2.48:
+		elif th > 2.95:
 			tile["biome"] = "alpineMountain"
 			tile["elevation"] = "l3Alpine"
 			tile["is_forest"] = false
@@ -602,11 +602,13 @@ static func generate_real_world_earth(loader: RefCounted) -> Dictionary:
 			tile["elevation"] = "l2Highland"
 			tile["is_forest"] = false
 		elif _is_geo_desert(lon, lat, n_h) and nile_tile_d > 3.6:
-			# Rich desert variety: Palm Oases, Red Sandstone Canyons & Golden Dunes!
-			if n_reg > 0.78:
+			# Rich desert variety: sweeping golden dunes, rare sculptural Uluru/canyon mesas (NEVER a 50-block wall!) & green palm oases!
+			if n_reg > 0.80:
 				tile["biome"] = "desertOasis"
-			elif n_reg < 0.28 or (lon > 120.0 and lon < 142.0 and lat < -20.0):
+			elif n_reg < 0.15:
 				tile["biome"] = "redCanyon"
+			elif n_reg > 0.34 and n_reg < 0.44 and lat < -18.0:
+				tile["biome"] = "acaciaSavanna"
 			else:
 				tile["biome"] = "desertDunes"
 			tile["elevation"] = "l1Lowland"
@@ -836,6 +838,7 @@ static func generate_real_world_earth(loader: RefCounted) -> Dictionary:
 			best_t["resource"] = str(wr[2])
 			placed_coords.append(Vector2(float(best_t.get("cx", 0.0)), float(best_t.get("cz", 0.0))))
 
+	_sync_tile_labels(loader)
 	var elapsed_ms := Time.get_ticks_msec() - t0
 	print("[Civitas3] Live 3D Real World Earth Map generated in %d ms (144x144)" % elapsed_ms)
 
@@ -961,12 +964,15 @@ static func _build_real_world_polygons() -> Array:
 		[[-84,22],[-75,20],[-74,21],[-83,23]],
 		# South America (Colombia -> Venezuela -> Brazil bulge -> Rio -> Patagonia -> Chile -> Peru -> Ecuador)
 		[[-78,9],[-70,11],[-60,8],[-50,1],[-35,-6],[-38,-14],[-42,-23],[-53,-34],[-65,-43],[-68,-54],[-74,-52],[-72,-35],[-71,-18],[-81,-5]],
-		# Great Britain (iconic Cornwall -> Dover/London -> East Anglia -> Yorkshire -> Scotland -> Wales!) & Ireland
-		[[-5.5,50.5],[-2.0,50.8],[1.5,51.3],[1.8,52.8],[0.1,53.6],[-1.4,55.5],[-1.8,57.6],[-3.2,58.6],[-5.4,58.5],[-5.7,55.4],[-3.2,54.4],[-4.6,53.2],[-5.1,51.7],[-3.4,51.2]],
-		[[-10.4,51.8],[-6.4,52.2],[-6.0,54.8],[-7.6,55.3],[-10.1,54.2]],
-		# Mainland Europe: Unmistakable Iberian Square (Portugal + Spain + Gibraltar), Hexagon France (Biscay + Brittany + Normandy),
-		# Benelux (Amsterdam), German Bight + Denmark (Hamburg), Baltic (Berlin), Scandinavia, Italian Boot & Greece!
-		[[-9.1,37.0],[-9.4,38.8],[-8.9,41.8],[-9.2,43.3],[-5.0,43.6],[-1.7,43.4],[-1.4,45.6],[-2.4,47.4],[-4.8,48.3],[-1.7,49.4],[1.7,50.2],[4.5,52.3],[7.2,53.5],[8.6,54.1],[8.4,57.0],[10.6,57.4],[10.8,54.4],[14.2,54.0],[19.0,54.7],[21.5,56.5],[24.5,59.4],[28.0,60.2],[21.5,61.0],[24.0,65.2],[20.2,63.4],[18.0,59.2],[14.5,56.2],[11.5,57.8],[5.2,61.0],[12.5,66.2],[22.0,70.2],[31.0,70.0],[40.0,66.0],[60.0,68.0],[60.0,46.0],[40.0,47.0],[34.0,46.0],[28.2,41.2],[24.0,37.2],[20.0,39.2],[18.2,40.4],[16.0,38.0],[13.5,41.6],[11.0,44.2],[8.8,44.4],[5.2,43.3],[3.1,42.5],[0.4,39.8],[-1.2,37.6],[-5.4,36.0],[-7.4,37.1]],
+		# Great Britain (iconic Cornwall -> Dover/London -> East Anglia -> Yorkshire -> Scotland -> Wales!) & Ireland (clean Irish Sea!)
+		[[-5.3,50.5],[-2.0,50.8],[1.5,51.3],[1.8,52.8],[0.1,53.6],[-1.4,55.5],[-1.8,57.6],[-3.2,58.6],[-5.2,58.4],[-5.3,55.5],[-3.2,54.4],[-4.6,53.2],[-5.0,51.7],[-3.4,51.2]],
+		[[-11.2,51.6],[-7.4,52.0],[-7.0,54.6],[-8.4,55.2],[-10.8,54.0]],
+		# Mainland Europe: Iberian Square, Hexagon France, Benelux, Denmark, Scandinavia, Balkan + ADRIATIC SEA + ITALIAN BOOT!
+		[[-9.1,37.0],[-9.4,38.8],[-8.9,41.8],[-9.2,43.3],[-5.0,43.6],[-1.7,43.4],[-1.4,45.6],[-2.4,47.4],[-4.8,48.3],[-1.7,49.4],[1.7,50.2],[4.5,52.3],[7.2,53.5],[8.6,54.1],[8.4,57.0],[10.6,57.4],[10.8,54.4],[14.2,54.0],[19.0,54.7],[21.5,56.5],[24.5,59.4],[28.0,60.2],[21.5,61.0],[24.0,65.2],[20.2,63.4],[18.0,59.2],[14.5,56.2],[11.5,57.8],[5.2,61.0],[12.5,66.2],[22.0,70.2],[31.0,70.0],[40.0,66.0],[60.0,68.0],[60.0,46.0],[40.0,47.0],[34.0,46.0],[28.2,41.2],[24.0,37.2],[21.2,37.8],[19.6,40.4],[16.8,43.1],[14.0,45.5],[12.4,45.2],[13.8,43.4],[16.2,41.5],[18.4,40.2],[17.4,39.8],[16.4,38.1],[15.5,38.2],[14.0,40.8],[11.8,42.2],[10.2,44.1],[8.6,44.4],[5.2,43.3],[3.1,42.5],[0.4,39.8],[-1.2,37.6],[-5.4,36.0],[-7.4,37.1]],
+		# Sicily, Sardinia & Corsica
+		[[12.4,37.8],[15.4,38.1],[15.0,36.7],[12.9,37.2]],
+		[[8.3,39.0],[9.7,39.2],[9.6,41.1],[8.4,40.8]],
+		[[8.6,41.5],[9.5,41.6],[9.4,42.9],[8.7,42.5]],
 		# Africa (Morocco -> Tunisia -> Egypt/Sinai -> Red Sea -> Horn -> Tanzania -> Cape -> Namibia -> Congo -> Gulf of Guinea -> Senegal)
 		[[-17,15],[-12,28],[-6,35],[10,37],[16,31],[25,31],[33,31],[38,21],[43,12],[51,11],[41,-2],[40,-15],[33,-26],[20,-34],[15,-26],[12,-6],[9,4],[-8,5],[-15,11]],
 		# Madagascar
@@ -1203,6 +1209,7 @@ static func generate_mars_calm(loader: RefCounted) -> Dictionary:
 		if not best_t.is_empty():
 			best_t["resource"] = str(mr[2])
 
+	_sync_tile_labels(loader)
 	var elapsed_ms := Time.get_ticks_msec() - t0
 	print("[Civitas3] Calm Simplified 3D Mars generated in %d ms (136x136)" % elapsed_ms)
 
@@ -1446,6 +1453,7 @@ static func generate_unique_moon_or_rocky(loader: RefCounted, body_id: String, v
 			best_t["resource"] = str(res_pool[r_idx])
 			placed_pts.append(Vector2(float(best_t.get("cx", 0.0)), float(best_t.get("cz", 0.0))))
 
+	_sync_tile_labels(loader)
 	var elapsed_ms := Time.get_ticks_msec() - t0
 	print("[Civitas3] Unique 3D %s (%s) generated in %d ms (128x128)" % [variant.capitalize(), body_id, elapsed_ms])
 
@@ -1455,3 +1463,18 @@ static func generate_unique_moon_or_rocky(loader: RefCounted, body_id: String, v
 		"splat_b": ImageTexture.create_from_image(splat_b_img),
 		"coast_sdf": ImageTexture.create_from_image(coast_img),
 	}
+
+
+static func _sync_tile_labels(loader: RefCounted) -> void:
+	# Keeps hex inspector & resource medallion labels 100% synchronized after procedural biome/resource generation!
+	var b_map: Dictionary = loader.BIOME_LABELS if "BIOME_LABELS" in loader else {}
+	var r_map: Dictionary = loader.RESOURCE_LABELS if "RESOURCE_LABELS" in loader else {}
+	for tile in loader.tiles:
+		var b_key := str(tile.get("biome", "ocean"))
+		var r_key := str(tile.get("resource", "none"))
+		var b_lbl: Array = b_map.get(b_key, [b_key.capitalize(), b_key.capitalize()])
+		var r_lbl: Array = r_map.get(r_key, ["Keine", "None"])
+		tile["name_de"] = str(b_lbl[0])
+		tile["name_en"] = str(b_lbl[1])
+		tile["res_de"] = str(r_lbl[0])
+		tile["res_en"] = str(r_lbl[1])
