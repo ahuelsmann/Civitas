@@ -30,7 +30,7 @@ uniform float clear_radius = 18.0;
 uniform vec4 settlement_clear_zones[4]; // xy=world xz, z=radius, w=enabled (>0.5)
 
 uniform vec3 aerial_color : source_color = vec3(0.46, 0.62, 0.82);
-uniform float aerial_strength : hint_range(0.0, 0.65) = 0.34;
+uniform float aerial_strength : hint_range(0.0, 0.65) = 0.0;
 
 uniform vec3 season_grass_tint : source_color = vec3(1.0, 1.0, 1.0);
 uniform float season_snow_shift : hint_range(-2.5, 2.5) = 0.0;

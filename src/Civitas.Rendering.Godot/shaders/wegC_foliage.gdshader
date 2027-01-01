@@ -35,7 +35,7 @@ uniform float clear_radius = 18.0;
 uniform vec4 settlement_clear_zones[4];
 
 uniform vec3 aerial_color : source_color = vec3(0.46, 0.62, 0.82);
-uniform float aerial_strength : hint_range(0.0, 0.65) = 0.30;
+uniform float aerial_strength : hint_range(0.0, 0.65) = 0.0;
 uniform float season_frost_mix : hint_range(0.0, 1.0) = 0.0;
 
 varying vec4 v_vcol;

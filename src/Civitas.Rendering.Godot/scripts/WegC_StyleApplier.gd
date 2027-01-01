@@ -312,8 +312,8 @@ func build_environment(
 	env.glow_hdr_threshold = 1.08
 	env.glow_hdr_scale = 1.5
 
-	# Far-only depth fog (disabled on airless Moon & Europa; warm amber haze on Titan!)
-	env.fog_enabled = not airless
+	# Distance fog/haze disabled per user request for crystal-clear global visibility!
+	env.fog_enabled = false
 	env.fog_mode = Environment.FOG_MODE_DEPTH
 	if is_titan:
 		env.fog_light_color = Color(0.88, 0.56, 0.22)
@@ -1993,7 +1993,7 @@ func _apply_tod_state(st: Dictionary) -> void:
 			ssm.set_shader_parameter("night_mix", 1.0 if _time_mode == "night" else 0.0)
 
 	var aerial_col: Color = st.get("aerial_col", Color(0.46, 0.62, 0.82))
-	var aerial_str: float = float(st.get("aerial_str", 0.34))
+	var aerial_str: float = 0.0
 	if _season_mode == "winter" and _time_mode == "day":
 		aerial_col = aerial_col.lerp(Color(0.62, 0.74, 0.88), 0.35)
 	if _weather_mode == "rain" or _weather_mode == "storm":

@@ -522,24 +522,24 @@ static func generate_real_world_earth(loader: RefCounted) -> Dictionary:
 					var peak_t := smoothstep(0.12, 0.92, mtn_boost)
 					h += peak_t * (2.55 + n_ridge * 1.15)
 
-				# Continuous, Glistening, Organic Meandering Major Rivers with Lush Fertile Banks!
-				var miss_d := _geo_river_dist(lon, lat, -93.0, 46.0, -90.0, 29.0, 2.0)
-				var amaz_d := _geo_river_dist(lon, lat, -73.0, -4.5, -49.0, -0.5, 2.4)
-				var nile_d := _geo_river_dist(lon, lat, 32.5, 1.5, 31.2, 31.6, 1.7)
-				var yang_d := _geo_river_dist(lon, lat, 95.0, 33.0, 121.8, 31.2, 2.0)
-				var ganges_d := _geo_river_dist(lon, lat, 78.0, 30.0, 89.5, 22.0, 1.7)
+				# Continuous, Glistening, Slender Organic Meandering Major Rivers with Lush Fertile Banks!
+				var miss_d := _geo_river_dist(lon, lat, -93.0, 46.0, -90.0, 29.0, 1.8) * 1.15
+				var amaz_d := _geo_river_dist(lon, lat, -73.0, -4.5, -49.0, -0.5, 2.1) * 1.05
+				var nile_d := _geo_river_dist(lon, lat, 32.5, 1.5, 31.2, 31.6, 1.4) * 1.25
+				var yang_d := _geo_river_dist(lon, lat, 95.0, 33.0, 121.8, 31.2, 1.8) * 1.15
+				var ganges_d := _geo_river_dist(lon, lat, 78.0, 30.0, 89.5, 22.0, 1.5) * 1.20
 				# Delicate European rivers (Seine -> Paris, Rhine -> Amsterdam, Elbe -> Hamburg, Danube -> Munich/Black Sea!)
-				var danube_d := _geo_river_dist(lon, lat, 9.5, 48.2, 29.2, 45.2, 0.95) * 1.45
-				var rhine_d := _geo_river_dist(lon, lat, 8.2, 46.9, 4.4, 52.1, 0.65) * 1.65
-				var elbe_d := _geo_river_dist(lon, lat, 14.2, 50.4, 9.1, 53.9, 0.60) * 1.70
-				var seine_d := _geo_river_dist(lon, lat, 4.6, 47.6, 0.2, 49.5, 0.55) * 1.70
+				var danube_d := _geo_river_dist(lon, lat, 9.5, 48.2, 29.2, 45.2, 0.85) * 2.10
+				var rhine_d := _geo_river_dist(lon, lat, 8.2, 46.9, 4.4, 52.1, 0.55) * 2.40
+				var elbe_d := _geo_river_dist(lon, lat, 14.2, 50.4, 9.1, 53.9, 0.50) * 2.50
+				var seine_d := _geo_river_dist(lon, lat, 4.6, 47.6, 0.2, 49.5, 0.45) * 2.50
 				var eu_riv := minf(minf(danube_d, rhine_d), minf(elbe_d, seine_d))
 				var min_riv := minf(minf(minf(miss_d, amaz_d), minf(nile_d, eu_riv)), minf(yang_d, ganges_d))
-				if min_riv < 1.45:
-					river_mask = 1.0 - smoothstep(0.42, 1.45, min_riv)
-					h = lerpf(h, -0.46, river_mask)
-				if min_riv < 4.0:
-					river_bank = 1.0 - smoothstep(1.25, 4.0, min_riv)
+				if min_riv < 0.72:
+					river_mask = 1.0 - smoothstep(0.18, 0.72, min_riv)
+					h = lerpf(h, -0.38, river_mask)
+				if min_riv < 2.2:
+					river_bank = 1.0 - smoothstep(0.65, 2.2, min_riv)
 
 				# Exact Geographic Climate Zones with Organic Borders (ZERO straight ruler lines!)
 				var polar_lat := 69.5 + (n_hills - 0.5) * 8.0
