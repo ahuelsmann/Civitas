@@ -2195,20 +2195,12 @@ func _populate_glacial_lake(rng: RandomNumberGenerator, loader: BlueprintLoader,
 
 func _populate_alpine_mountain_accents(rng: RandomNumberGenerator, loader: BlueprintLoader, cx: float, cz: float) -> void:
 	# Monumental Humankind-style interlocking alpine massif rooted deeply into the elevated ridge highland!
-	var variant := int(absf(cx * 0.7 + cz * 0.3)) % 3
-	var primary_id := "geology-alpine-massif-a"
-	var primary_key := "alpine_massif_a"
-	var use_custom_crag := false
-	if variant == 1:
-		primary_id = "geology-alpine-massif-b"
-		primary_key = "alpine_massif_b"
-	elif variant == 2:
-		primary_id = "biome-alpine-crag-b"
-		primary_key = "alpine_crag_b"
-		use_custom_crag = true
+	var use_a := (int(absf(cx * 0.7 + cz * 0.3)) % 2 == 0)
+	var primary_id := "geology-alpine-massif-a" if use_a else "geology-alpine-massif-b"
+	var primary_key := "alpine_massif_a" if use_a else "alpine_massif_b"
 	var s_primary := _glb_norm_scale(loader, primary_id, 1.0)
 	var base_y := loader.terrain_height(cx, cz)
-	var peak_h := rng.randf_range(6.4, 8.2) if use_custom_crag else rng.randf_range(7.0, 8.6)
+	var peak_h := rng.randf_range(7.0, 8.6)
 	var sc_p := peak_h * s_primary
 	# Broad horizontal spread so adjacent AlpineMountain hexes physically interlock into a cohesive range
 	var spread_x := rng.randf_range(1.18, 1.34)
@@ -2216,13 +2208,13 @@ func _populate_alpine_mountain_accents(rng: RandomNumberGenerator, loader: Bluep
 	_queue_prop(
 		primary_key,
 		primary_id,
-		_make_xform(Vector3(cx, base_y - (1.05 if use_custom_crag else 1.55), cz), rng.randf_range(0.0, TAU), Vector3(sc_p * spread_x, sc_p, sc_p * spread_z)),
-		{} if use_custom_crag else {"*": _mat_cache["geology_alpine"]}
+		_make_xform(Vector3(cx, base_y - 1.55, cz), rng.randf_range(0.0, TAU), Vector3(sc_p * spread_x, sc_p, sc_p * spread_z)),
+		{"*": _mat_cache["geology_alpine"]}
 	)
 
 	# Secondary lower interlocking shoulder buttress bridging toward neighboring foothills
-	var sec_id := "geology-alpine-massif-b" if variant == 0 else "geology-alpine-massif-a"
-	var sec_key := "alpine_massif_b" if variant == 0 else "alpine_massif_a"
+	var sec_id := "geology-alpine-massif-b" if use_a else "geology-alpine-massif-a"
+	var sec_key := "alpine_massif_b" if use_a else "alpine_massif_a"
 	var s_sec := _glb_norm_scale(loader, sec_id, 1.0)
 	var spur_ang := rng.randf_range(0.0, TAU)
 	var spx := cx + cos(spur_ang) * rng.randf_range(1.8, 2.5)

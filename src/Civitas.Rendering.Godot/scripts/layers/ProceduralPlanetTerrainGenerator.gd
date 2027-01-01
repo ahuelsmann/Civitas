@@ -542,8 +542,8 @@ static func generate_real_world_earth(loader: RefCounted) -> Dictionary:
 					river_bank = 1.0 - smoothstep(1.25, 4.0, min_riv)
 
 				# Exact Geographic Climate Zones with Organic Borders (ZERO straight ruler lines!)
-				var polar_lat := 65.5 + (n_hills - 0.5) * 9.0
-				if lat > polar_lat or (lon > -66.0 and lon < -18.0 and lat > 59.0):
+				var polar_lat := 69.5 + (n_hills - 0.5) * 8.0
+				if lat > polar_lat or (lon > -66.0 and lon < -18.0 and lat > 60.0):
 					is_polar = true
 				elif _is_geo_desert(lon, lat, n_hills) and river_bank < 0.35:
 					is_desert = true
@@ -551,7 +551,7 @@ static func generate_real_world_earth(loader: RefCounted) -> Dictionary:
 					h += (n_ridge * 0.42 + sin(u * 64.0 + n_hills * 4.0) * 0.06) * smooth_inland
 				elif _is_geo_jungle(lon, lat, n_hills):
 					is_jungle = true
-				elif lat > 52.0 + (n_hills - 0.5) * 7.0:
+				elif lat > 55.0 + (n_hills - 0.5) * 6.5:
 					is_taiga = true
 			else:
 				h = maxf(-3.6, land * 58.0 - 0.16)
@@ -671,7 +671,7 @@ static func generate_real_world_earth(loader: RefCounted) -> Dictionary:
 			tile["biome"] = "alpineMountain"
 			tile["elevation"] = "l3Alpine"
 			tile["is_forest"] = false
-		elif lat > 65.5 + (n_h - 0.5) * 9.0 or (lon > -66.0 and lon < -18.0 and lat > 59.0):
+		elif lat > 69.5 + (n_h - 0.5) * 8.0 or (lon > -66.0 and lon < -18.0 and lat > 60.0):
 			tile["biome"] = "snowGlacier"
 			tile["elevation"] = "l2Highland"
 			tile["is_forest"] = false
@@ -1005,8 +1005,8 @@ static func _blob(u: float, v: float, cu: float, cv: float, ru: float, rv: float
 
 
 static func _geo_uv(lon: float, lat: float) -> Vector2:
-	# Balanced Global World Projection on 160x90 (Americas 35% | Atlantic 5% | Europe/Africa 21% | Asia/Oceania 35%)
-	# Keeps Americas bold & proportional to Africa while giving UK, France, Spain & Germany spacious room!
+	# Balanced Real-World Projection on 192x124 (Americas 35% | Atlantic 5% | Europe/Africa 21% | Asia/Oceania 35%)
+	# Seamless 1:1 vertical scale across Northern Europe, UK, Scandinavia, Siberia & Central Europe (ZERO squished north!)
 	var u := 0.02
 	if lon <= -35.0:
 		u = 0.02 + ((lon + 168.0) / 133.0) * 0.35
@@ -1018,12 +1018,15 @@ static func _geo_uv(lon: float, lat: float) -> Vector2:
 		u = 0.63 + ((lon - 36.0) / 142.0) * 0.35
 
 	var v := 0.03
-	if lat >= 61.0:
-		v = 0.03 + ((78.0 - lat) / 17.0) * 0.09
-	elif lat >= 35.0:
-		v = 0.12 + ((61.0 - lat) / 26.0) * 0.31
+	if lat >= 58.0:
+		# Generous 20% vertical space for 76°N..58°N (Norway, Sweden, Finland, Scotland, Siberia, Canada, Greenland!)
+		v = 0.03 + ((76.0 - lat) / 18.0) * 0.20
+	elif lat >= 34.0:
+		# Generous 27% vertical space for 58°N..34°N (England, Ireland, France, Germany, Spain, Italy, Greece, USA, Japan!)
+		v = 0.23 + ((58.0 - lat) / 24.0) * 0.27
 	else:
-		v = 0.43 + ((35.0 - lat) / 90.0) * 0.54
+		# Full 47% vertical space for 34°N..-56°S (Africa, South America, India, SE Asia, Australia!)
+		v = 0.50 + ((34.0 - lat) / 90.0) * 0.47
 	return Vector2(clampf(u, 0.01, 0.99), clampf(v, 0.01, 0.99))
 
 
@@ -1040,12 +1043,12 @@ static func _uv_to_geo(u: float, v: float) -> Vector2:
 		lon = 36.0 + ((u - 0.63) / 0.35) * 142.0
 
 	var lat := 0.0
-	if v <= 0.12:
-		lat = 78.0 - ((v - 0.03) / 0.09) * 17.0
-	elif v <= 0.43:
-		lat = 61.0 - ((v - 0.12) / 0.31) * 26.0
+	if v <= 0.23:
+		lat = 76.0 - ((v - 0.03) / 0.20) * 18.0
+	elif v <= 0.50:
+		lat = 58.0 - ((v - 0.23) / 0.27) * 24.0
 	else:
-		lat = 35.0 - ((v - 0.43) / 0.54) * 90.0
+		lat = 34.0 - ((v - 0.50) / 0.47) * 90.0
 	return Vector2(lon, lat)
 
 
@@ -1112,21 +1115,23 @@ static func _build_real_world_polygons() -> Array:
 		[[-84,22],[-75,20],[-74,21],[-83,23]],
 		# South America (Colombia -> Venezuela -> Brazil bulge -> Rio -> Patagonia -> Chile -> Peru -> Ecuador)
 		[[-78,9],[-70,11],[-60,8],[-50,1],[-35,-6],[-38,-14],[-42,-23],[-53,-34],[-65,-43],[-68,-54],[-74,-52],[-72,-35],[-71,-18],[-81,-5]],
-		# Great Britain (iconic Cornwall -> Dover/London -> East Anglia -> Yorkshire -> Scotland -> Wales!) & Ireland (clean Irish Sea!)
-		[[-5.3,50.5],[-2.0,50.8],[1.5,51.3],[1.8,52.8],[0.1,53.6],[-1.4,55.5],[-1.8,57.6],[-3.2,58.6],[-5.2,58.4],[-5.3,55.5],[-3.2,54.4],[-4.6,53.2],[-5.0,51.7],[-3.4,51.2]],
-		[[-11.2,51.6],[-7.4,52.0],[-7.0,54.6],[-8.4,55.2],[-10.8,54.0]],
-		# Mainland Europe: Iberian Square, Hexagon France, Benelux, Denmark, Scandinavia, Balkan + ADRIATIC SEA + ITALIAN BOOT!
-		[[-9.1,37.0],[-9.4,38.8],[-8.9,41.8],[-9.2,43.3],[-5.0,43.6],[-1.7,43.4],[-1.4,45.6],[-2.4,47.4],[-4.8,48.3],[-1.7,49.4],[1.7,50.2],[4.5,52.3],[7.2,53.5],[8.6,54.1],[8.4,57.0],[10.6,57.4],[10.8,54.4],[14.2,54.0],[19.0,54.7],[21.5,56.5],[24.5,59.4],[28.0,60.2],[21.5,61.0],[24.0,65.2],[20.2,63.4],[18.0,59.2],[14.5,56.2],[11.5,57.8],[5.2,61.0],[12.5,66.2],[22.0,70.2],[31.0,70.0],[40.0,66.0],[60.0,68.0],[60.0,46.0],[40.0,47.0],[34.0,46.0],[28.2,41.2],[24.0,37.2],[21.2,37.8],[19.6,40.4],[16.8,43.1],[14.0,45.5],[12.4,45.2],[13.8,43.4],[16.2,41.5],[18.4,40.2],[17.4,39.8],[16.4,38.1],[15.5,38.2],[14.0,40.8],[11.8,42.2],[10.2,44.1],[8.6,44.4],[5.2,43.3],[3.1,42.5],[0.4,39.8],[-1.2,37.6],[-5.4,36.0],[-7.4,37.1]],
-		# Sicily, Sardinia & Corsica
+		# Great Britain (iconic tall real-world silhouette: Cornwall -> Dover -> East Anglia -> Yorkshire -> Edinburgh -> Scottish Highlands -> Wales!)
+		[[-5.6,50.1],[-3.4,50.4],[-1.1,50.7],[1.4,51.2],[1.7,52.6],[0.1,53.6],[-0.2,54.4],[-1.5,55.6],[-2.8,56.0],[-1.8,57.6],[-3.1,58.6],[-5.1,58.5],[-5.8,57.1],[-5.1,55.6],[-3.6,54.8],[-3.1,53.4],[-4.7,53.2],[-5.2,51.7],[-3.2,51.4],[-4.2,51.1]],
+		# Ireland (realistic Emerald Isle with clean Irish Sea)
+		[[-10.4,51.5],[-7.5,52.1],[-6.1,52.3],[-6.1,53.4],[-5.5,54.8],[-7.8,55.3],[-10.0,54.2],[-9.5,52.6]],
+		# Mainland Europe: Iberian Square, Hexagon France, Benelux, tall Jutland Denmark, authentic Scandinavia (Norway/Sweden/Finland + Gulf of Bothnia & Gulf of Finland + Kola/White Sea), Balkan + ADRIATIC + ITALIAN BOOT!
+		[[-9.1,37.0],[-9.4,38.8],[-8.9,41.8],[-9.2,43.3],[-5.0,43.6],[-1.7,43.4],[-1.4,45.6],[-2.4,47.4],[-4.8,48.3],[-1.7,49.4],[1.7,50.2],[4.5,52.3],[7.2,53.5],[8.5,54.2],[8.1,56.8],[10.4,57.7],[10.6,55.4],[10.0,54.2],[14.2,54.0],[19.0,54.7],[21.2,56.6],[24.4,59.4],[29.8,60.1],[25.0,60.2],[21.3,60.7],[21.5,63.2],[25.2,65.7],[21.2,64.8],[17.8,60.6],[18.8,59.3],[16.2,56.2],[13.0,55.4],[11.5,58.6],[10.6,59.8],[7.2,58.0],[5.0,60.8],[6.2,62.6],[10.8,64.8],[14.2,67.6],[19.2,69.8],[25.8,71.1],[31.0,70.0],[41.0,67.0],[34.5,64.5],[40.0,64.8],[44.0,67.0],[58.0,68.8],[60.0,68.0],[60.0,46.0],[40.0,47.0],[36.2,45.4],[33.4,44.6],[31.8,46.4],[28.2,41.2],[24.0,37.2],[21.2,37.8],[19.6,40.4],[16.8,43.1],[14.0,45.5],[12.4,45.2],[13.8,43.4],[16.2,41.5],[18.4,40.2],[17.4,39.8],[16.4,38.1],[15.5,38.2],[14.0,40.8],[11.8,42.2],[10.2,44.1],[8.6,44.4],[5.2,43.3],[3.1,42.5],[0.4,39.8],[-1.2,37.6],[-5.4,36.0],[-7.4,37.1]],
+		# Sicily, Sardinia, Corsica & Novaya Zemlya (Arctic Russia)
 		[[12.4,37.8],[15.4,38.1],[15.0,36.7],[12.9,37.2]],
 		[[8.3,39.0],[9.7,39.2],[9.6,41.1],[8.4,40.8]],
 		[[8.6,41.5],[9.5,41.6],[9.4,42.9],[8.7,42.5]],
+		[[53.0,71.0],[58.0,74.8],[66.0,76.5],[68.0,75.5],[60.0,73.0],[56.0,70.6]],
 		# Africa (Morocco -> Tunisia -> Egypt/Sinai -> Red Sea -> Horn -> Tanzania -> Cape -> Namibia -> Congo -> Gulf of Guinea -> Senegal)
 		[[-17,15],[-12,28],[-6,35],[10,37],[16,31],[25,31],[33,31],[38,21],[43,12],[51,11],[41,-2],[40,-15],[33,-26],[20,-34],[15,-26],[12,-6],[9,4],[-8,5],[-15,11]],
 		# Madagascar
 		[[44,-25],[47,-25],[50,-13],[47,-14],[44,-20]],
-		# Asia (Turkey -> Arabia -> Iran -> India -> Indochina -> China -> Korea -> Siberia -> Kamchatka)
-		[[27,40],[42,42],[60,46],[60,68],[95,74],[138,72],[172,66],[162,56],[142,54],[135,44],[129,35],[122,40],[121,31],[114,22],[108,17],[109,11],[103,2],[99,14],[91,22],[80,8],[72,21],[62,25],[56,26],[59,22],[44,13],[35,29],[36,36]],
+		# Asia (authentic Northern Siberia: Yamal/Ob Gulf -> Taymyr Peninsula -> Lena Delta -> Chukotka -> Kamchatka -> Sea of Okhotsk -> China -> India -> Arabia -> Turkey!)
+		[[27,40],[42,42],[54,46],[60,46],[60,68],[68,69],[71,72],[74,67],[82,72],[96,76],[112,74],[126,72],[136,71],[150,70],[168,69],[176,66],[168,62],[161,58],[157,51],[162,56],[152,60],[140,57],[138,53],[135,44],[129,35],[122,40],[121,31],[114,22],[108,17],[109,11],[103,2],[99,14],[91,22],[80,8],[72,21],[62,25],[56,26],[59,22],[44,13],[35,29],[36,36]],
 		# Sri Lanka
 		[[80,6],[82,7],[81,10],[79,9]],
 		# Japan
@@ -1186,7 +1191,14 @@ static func _signed_dist_to_polys(u: float, v: float, polys: Array) -> float:
 
 
 static func _eval_real_world_land(u: float, v: float) -> float:
-	return _signed_dist_to_polys(u, v, _rw_poly_cache)
+	var sd := _signed_dist_to_polys(u, v, _rw_poly_cache)
+	# Carve the inland Caspian Sea (lon ~50.5E, lat ~42N) cleanly between Caucasus & Central Asia!
+	if sd > 0.0 and u > 0.62 and u < 0.72 and v > 0.34 and v < 0.50:
+		var geo := _uv_to_geo(u, v)
+		var d_casp := Vector2((geo.x - 50.6) / 2.6, (geo.y - 42.2) / 5.2).length()
+		if d_casp < 1.0:
+			sd = minf(sd, -(1.0 - d_casp) * 0.025)
+	return sd
 
 
 static var _rw_poly_cache: Array = []
