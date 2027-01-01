@@ -417,7 +417,7 @@ func _build_settings_view(parent: VBoxContainer) -> void:
 	_slider_min_zoom = mz_res[0]
 	_lbl_min_zoom_val = mz_res[1]
 
-	var ez_res := _add_slider_row(_settings_view, "Schwelle → Planetensystem", 150.0, 340.0, 10.0, 290.0, func(val: float) -> void:
+	var ez_res := _add_slider_row(_settings_view, "Schwelle → Planetensystem", 150.0, 1100.0, 15.0, 875.0, func(val: float) -> void:
 		_lbl_exit_zoom_val.text = "%.0f m" % val
 		_emit_change("surface_exit_dist", val)
 	)

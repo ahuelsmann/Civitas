@@ -107,8 +107,8 @@ func build_environment(parent: Node3D, loader: BlueprintLoader) -> void:
 	env.fog_mode = Environment.FOG_MODE_DEPTH
 	env.fog_light_color = fog_col.lerp(Color(0.74, 0.82, 0.90), 0.35)
 	env.fog_light_energy = 0.95
-	env.fog_depth_begin = 145.0 if loader.width >= 10 else 110.0
-	env.fog_depth_end = 420.0 if loader.width >= 10 else 340.0
+	env.fog_depth_begin = 920.0 if loader.width >= 112 else (145.0 if loader.width >= 10 else 110.0)
+	env.fog_depth_end = 1850.0 if loader.width >= 112 else (420.0 if loader.width >= 10 else 340.0)
 	env.fog_depth_curve = 1.45
 
 	world_env = WorldEnvironment.new()

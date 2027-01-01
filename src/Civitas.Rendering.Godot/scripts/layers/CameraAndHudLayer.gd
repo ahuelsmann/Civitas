@@ -303,7 +303,7 @@ func build(parent: Node3D, loader: BlueprintLoader, terrain_mat: ShaderMaterial,
 	cam = Camera3D.new()
 	cam.name = "Civitas4XCamera"
 	cam.near = 0.16
-	cam.far = 1450.0
+	cam.far = 2800.0
 	cam.current = true
 	parent.add_child(cam)
 
@@ -332,21 +332,21 @@ func _configure_bounds(loader: BlueprintLoader, terrain_mat: ShaderMaterial) -> 
 	if loader.width >= 144:
 		_presets = CAMERA_PRESETS_40X40
 		_min_dist = 28.0
-		_max_dist = 590.0
-		_exit_up_threshold = 620.0
-		_exit_up_target_max = 645.0
-		_landing_from_system_dist = 475.0
-		_pan_limit_x = 395.0
-		_pan_limit_z = 220.0
+		_max_dist = 840.0
+		_exit_up_threshold = 875.0
+		_exit_up_target_max = 910.0
+		_landing_from_system_dist = 640.0
+		_pan_limit_x = 410.0
+		_pan_limit_z = 230.0
 	elif loader.width >= 112:
 		_presets = CAMERA_PRESETS_40X40
 		_min_dist = 28.0
-		_max_dist = 490.0
-		_exit_up_threshold = 515.0
-		_exit_up_target_max = 535.0
-		_landing_from_system_dist = 395.0
-		_pan_limit_x = 315.0
-		_pan_limit_z = 175.0
+		_max_dist = 690.0
+		_exit_up_threshold = 720.0
+		_exit_up_target_max = 750.0
+		_landing_from_system_dist = 520.0
+		_pan_limit_x = 325.0
+		_pan_limit_z = 185.0
 	elif loader.width >= 72:
 		_presets = CAMERA_PRESETS_40X40
 		_min_dist = 28.0
