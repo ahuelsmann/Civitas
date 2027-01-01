@@ -1218,6 +1218,7 @@ static func _build_real_world_river_ribbons(loader: RefCounted, min_x: float, sp
 		var steps := int(rd[7])
 
 		var pts_3d: Array[Vector3] = []
+		var pts_wy: Array[float] = []
 		for i in range(steps + 1):
 			var t := float(i) / float(steps)
 			var g := a + ab * t + perp_geo * (sin(t * PI * 3.0) * meand + sin(t * PI * 7.0) * meand * 0.35)
@@ -1225,41 +1226,58 @@ static func _build_real_world_river_ribbons(loader: RefCounted, min_x: float, sp
 			var wx := min_x + uv.x * span_x
 			var wz := min_z + uv.y * span_z
 			var wy: float = float(loader.terrain_height(wx, wz))
-			pts_3d.append(Vector3(wx, maxf(wy + 0.085, 0.04), wz))
+			pts_3d.append(Vector3(wx, maxf(wy + 0.065, 0.015), wz))
+			pts_wy.append(wy)
 
 		var prev_l := Vector3.ZERO
 		var prev_r := Vector3.ZERO
+		var prev_alpha := 0.0
+		var has_prev := false
 		for i in range(pts_3d.size()):
 			var t := float(i) / float(steps)
 			var p := pts_3d[i]
+			var wy_c := pts_wy[i]
+			# Stop ribbon smoothly once it enters open ocean (ZERO hard rectangular overhang into the sea!)
+			var mouth_fade := smoothstep(-0.14, 0.18, wy_c)
+			var source_fade := smoothstep(0.0, 0.07, t)
+			var end_fade := 1.0 - smoothstep(0.92, 1.0, t)
+			var seg_alpha := mouth_fade * source_fade * end_fade
+			if wy_c < -0.22 and has_prev and prev_alpha <= 0.001:
+				has_prev = false
+				continue
 			var p_prev := pts_3d[maxi(i - 1, 0)]
 			var p_next := pts_3d[mini(i + 1, pts_3d.size() - 1)]
 			var dir2 := Vector2(p_next.x - p_prev.x, p_next.z - p_prev.z).normalized()
 			if dir2.length_squared() < 0.01:
 				dir2 = Vector2(0.0, 1.0)
 			var side := Vector2(-dir2.y, dir2.x)
-			var hw := lerpf(w0, w1, pow(t, 0.85))
-			# Sample edge terrain heights so ribbon hugs slopes without floating or sinking
+			# Gentle natural estuary flare right as the river meets the coastline!
+			var estuary_flare := lerpf(1.38, 1.0, smoothstep(-0.08, 0.28, wy_c))
+			var hw := lerpf(w0, w1, pow(t, 0.85)) * estuary_flare
 			var lx := p.x - side.x * hw
 			var lz := p.z - side.y * hw
 			var rx := p.x + side.x * hw
 			var rz := p.z + side.y * hw
-			var ly := maxf(float(loader.terrain_height(lx, lz)) + 0.075, p.y - 0.06)
-			var ry := maxf(float(loader.terrain_height(rx, rz)) + 0.075, p.y - 0.06)
-			var left_v := Vector3(lx, maxf(ly, 0.03), lz)
-			var right_v := Vector3(rx, maxf(ry, 0.03), rz)
-			if i > 0:
+			var ly := maxf(float(loader.terrain_height(lx, lz)) + 0.055, p.y - 0.05)
+			var ry := maxf(float(loader.terrain_height(rx, rz)) + 0.055, p.y - 0.05)
+			var left_v := Vector3(lx, maxf(ly, 0.012), lz)
+			var right_v := Vector3(rx, maxf(ry, 0.012), rz)
+			if has_prev and (prev_alpha > 0.002 or seg_alpha > 0.002):
 				var v0 := float(i - 1) * 0.25
 				var v1 := float(i) * 0.25
+				var c0 := Color(1.0, 1.0, 1.0, prev_alpha)
+				var c1 := Color(1.0, 1.0, 1.0, seg_alpha)
 				st.set_normal(Vector3.UP)
-				st.set_uv(Vector2(0.0, v0)); st.add_vertex(prev_l)
-				st.set_uv(Vector2(1.0, v0)); st.add_vertex(prev_r)
-				st.set_uv(Vector2(1.0, v1)); st.add_vertex(right_v)
-				st.set_uv(Vector2(0.0, v0)); st.add_vertex(prev_l)
-				st.set_uv(Vector2(1.0, v1)); st.add_vertex(right_v)
-				st.set_uv(Vector2(0.0, v1)); st.add_vertex(left_v)
+				st.set_color(c0); st.set_uv(Vector2(0.0, v0)); st.add_vertex(prev_l)
+				st.set_color(c0); st.set_uv(Vector2(1.0, v0)); st.add_vertex(prev_r)
+				st.set_color(c1); st.set_uv(Vector2(1.0, v1)); st.add_vertex(right_v)
+				st.set_color(c0); st.set_uv(Vector2(0.0, v0)); st.add_vertex(prev_l)
+				st.set_color(c1); st.set_uv(Vector2(1.0, v1)); st.add_vertex(right_v)
+				st.set_color(c1); st.set_uv(Vector2(0.0, v1)); st.add_vertex(left_v)
 			prev_l = left_v
 			prev_r = right_v
+			prev_alpha = seg_alpha
+			has_prev = true
 	return st.commit()
 
 
