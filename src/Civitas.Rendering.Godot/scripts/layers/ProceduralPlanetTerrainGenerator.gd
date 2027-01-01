@@ -515,12 +515,15 @@ static func generate_real_world_earth(loader: RefCounted) -> Dictionary:
 				var atlas := _geo_ridge(lon, lat, -8.0, 31.0, 8.0, 35.0, 2.8)
 				var appalachians := _geo_ridge(lon, lat, -84.0, 34.0, -72.0, 44.0, 3.4)
 				mtn_boost = maxf(maxf(maxf(rockies, andes), maxf(alps, himalayas)), maxf(urals * 0.50, ethiopia * 0.62))
+				# Carve natural green mountain passes & alpine valleys between peaks (NEVER a solid grey brick wall!)
+				var pass_mod := lerpf(0.32, 1.15, n_ridge)
+				mtn_boost *= pass_mod
 				foothill_boost = maxf(maxf(atlas * 0.45, appalachians * 0.42), smoothstep(0.02, 0.35, mtn_boost) * 0.80)
 				if foothill_boost > 0.02:
-					h += foothill_boost * (0.68 + n_hills * 0.42)
-				if mtn_boost > 0.12:
-					var peak_t := smoothstep(0.12, 0.92, mtn_boost)
-					h += peak_t * (2.55 + n_ridge * 1.15)
+					h += foothill_boost * (0.58 + n_hills * 0.38)
+				if mtn_boost > 0.14:
+					var peak_t := smoothstep(0.14, 0.92, mtn_boost)
+					h += peak_t * (2.15 + n_ridge * 0.95)
 
 				# Continuous, Glistening, Slender Organic Meandering Major Rivers with Lush Fertile Banks!
 				var miss_d := _geo_river_dist(lon, lat, -93.0, 46.0, -90.0, 29.0, 1.8) * 1.15

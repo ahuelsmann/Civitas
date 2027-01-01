@@ -18,7 +18,7 @@ uniform float clear_radius = 18.0;
 uniform vec4 settlement_clear_zones[4];
 
 uniform vec3 aerial_color : source_color = vec3(0.46, 0.62, 0.82);
-uniform float aerial_strength : hint_range(0.0, 0.65) = 0.36;
+uniform float aerial_strength : hint_range(0.0, 0.65) = 0.0;
 
 uniform float season_snow_shift : hint_range(-2.5, 2.5) = 0.0;
 uniform float season_frost_mix : hint_range(0.0, 1.0) = 0.0;
@@ -110,11 +110,16 @@ void fragment() {
 
 		vec3 rock_col = mix(rock_crevice, rock_mid, smoothstep(0.12, 0.54, facet_contrast));
 		rock_col = mix(rock_col, rock_sunlit, smoothstep(0.52, 0.88, facet_contrast));
-		rock_col = mix(rock_col, rock_umber, smoothstep(0.40, 0.76, granite_grain) * steep * 0.42);
-		rock_col *= mix(0.70, 1.08, smoothstep(0.08, 0.72, vert_gully));
+		rock_col = mix(rock_col, rock_umber, smoothstep(0.40, 0.76, granite_grain) * steep * 0.46);
+		rock_col *= mix(0.82, 1.06, smoothstep(0.08, 0.72, vert_gully));
 
-		float snow_lo = max(1.2, 3.35 + season_snow_shift);
-		float snow_hi = max(snow_lo + 1.6, 6.20 + season_snow_shift);
+		// Organic mossy/grassy alpine foothill blend at the lower base (NO hard grey cone stabbing into grass!)
+		float base_moss = (1.0 - smoothstep(1.4, 3.1, wp.y)) * smoothstep(0.28, 0.72, up + macro_wash * 0.28) * (1.0 - mars_mix) * (1.0 - exoplanet_mix);
+		vec3 moss_col = mix(vec3(0.22, 0.34, 0.15), vec3(0.36, 0.44, 0.19), brush);
+		rock_col = mix(rock_col, moss_col, base_moss * 0.72);
+
+		float snow_lo = max(1.2, 3.15 + season_snow_shift);
+		float snow_hi = max(snow_lo + 1.4, 5.20 + season_snow_shift);
 		float gully_snow = (1.0 - v_vcol.r) * smoothstep(0.42, 0.72, up) * smoothstep(snow_lo, snow_hi, wp.y) * 0.38;
 		float snow_ledge = clamp(
 			smoothstep(0.52, 0.78, up) * smoothstep(snow_lo, snow_hi, wp.y) * 1.05
