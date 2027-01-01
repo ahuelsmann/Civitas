@@ -3382,19 +3382,27 @@ func _spawn_kingdom_wildlife(container: Node3D, loader: BlueprintLoader, tile_an
 		var biomes: Array = spec["biomes"]
 		var motion: String = spec["motion"]
 		var per_tile: int = int(spec["per_tile"])
-		var max_total: int = int(spec["max_total"])
+		var base_max: int = int(spec["max_total"])
+		var max_total: int = mini(56, int(roundf(float(base_max) * 2.4))) if loader.tiles.size() >= 1500 else base_max
 		var animal_r: float = float(spec["animal_r"])
 		var agents: Array[Dictionary] = []
 		var custom_data_list: Array[Color] = []
 
+		# Collect all valid biome tiles globally and sample with an even stride across ALL 6 continents
+		# (so wildlife NEVER clusters only in the top 5 rows of a huge 160x90 Earth!)
+		var cand_tiles: Array[Dictionary] = []
 		for tile in loader.tiles:
-			if agents.size() >= max_total:
-				break
 			if motion != "whale" and motion != "dragonfly" and not bool(spec.get("allow_jungle", false)) and bool(tile.get("is_forest", false)):
 				continue
-			var b: String = tile["biome"]
-			if not biomes.has(b):
-				continue
+			if biomes.has(str(tile["biome"])):
+				cand_tiles.append(tile)
+		var stride: int = maxi(1, cand_tiles.size() / maxi(1, max_total * 2))
+		var start_off: int = abs(asset_id.hash()) % stride
+
+		for ci in range(start_off, cand_tiles.size(), stride):
+			if agents.size() >= max_total:
+				break
+			var tile: Dictionary = cand_tiles[ci]
 			var q := int(tile["q"])
 			var r := int(tile["r"])
 			var qr := Vector2i(q, r)

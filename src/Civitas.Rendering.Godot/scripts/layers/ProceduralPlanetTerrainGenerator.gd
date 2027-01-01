@@ -352,11 +352,19 @@ static func generate_real_world_earth(loader: RefCounted) -> Dictionary:
 	if _rw_poly_cache.is_empty():
 		_rw_poly_cache = _build_real_world_polygons()
 
-	# Auto-fit terrain bounds to actual blueprint grid size (grand wide 96x56 = 5,376 hexes!)
+	# Auto-fit terrain bounds AND re-center loader hex offsets to actual 160x90 grid size!
+	# (Overrides stale 40x40 heightmap .meta.json offsets so ALL 14,400 hexes span North America -> Asia!)
 	var hex_dx: float = sqrt(3.0) * float(loader.hex_radius)
 	var hex_dz: float = 1.5 * float(loader.hex_radius)
-	var half_x: float = maxf(float(loader.width) * hex_dx * 0.54, 148.0)
-	var half_z: float = maxf(float(loader.height) * hex_dz * 0.56, 112.0)
+	loader.offset_x = ((float(loader.width) - 1.0) * 0.5 + 0.25) * hex_dx
+	loader.offset_z = ((float(loader.height) - 1.0) * 0.5) * hex_dz
+	for t_fix in loader.tiles:
+		var fq: int = int(t_fix.get("q", 0))
+		var fr: int = int(t_fix.get("r", 0))
+		t_fix["cx"] = hex_dx * (float(fq) + (0.5 if (fr & 1) != 0 else 0.0)) - loader.offset_x
+		t_fix["cz"] = hex_dz * float(fr) - loader.offset_z
+	var half_x: float = maxf(float(loader.width) * hex_dx * 0.52, 148.0)
+	var half_z: float = maxf(float(loader.height) * hex_dz * 0.53, 112.0)
 	loader.min_x = -half_x
 	loader.max_x = half_x
 	loader.min_z = -half_z
@@ -422,11 +430,11 @@ static func generate_real_world_earth(loader: RefCounted) -> Dictionary:
 				var terraced := raw_hill + sin(raw_hill * 6.2) * 0.045 * smooth_inland
 				h = terraced
 
-				# Exact Geographic Mountain Ranges WITH crisp proportional widths (never swallowing Germany/France!)
-				var rockies := _geo_ridge(lon, lat, -124.0, 56.0, -106.0, 32.0, 5.2)
-				var andes := _geo_ridge(lon, lat, -76.0, 4.0, -70.0, -48.0, 4.4)
+				# Exact Geographic Mountain Ranges WITH crisp proportional widths (never giant white pillows!)
+				var rockies := _geo_ridge(lon, lat, -122.0, 55.0, -106.0, 34.0, 3.8)
+				var andes := _geo_ridge(lon, lat, -76.0, 3.0, -70.0, -46.0, 3.4)
 				var alps := _geo_ridge(lon, lat, 7.0, 46.0, 14.2, 46.6, 1.8)
-				var himalayas := _geo_ridge(lon, lat, 73.0, 35.0, 96.0, 28.0, 5.2)
+				var himalayas := _geo_ridge(lon, lat, 73.0, 35.0, 96.0, 28.0, 4.6)
 				var urals := _geo_ridge(lon, lat, 59.0, 64.0, 59.0, 51.0, 3.0)
 				var ethiopia := _geo_ridge(lon, lat, 37.5, 11.5, 40.0, 5.0, 3.8)
 				var atlas := _geo_ridge(lon, lat, -8.0, 31.0, 8.0, 35.0, 2.8)
