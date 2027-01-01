@@ -674,15 +674,17 @@ static func generate_real_world_earth(loader: RefCounted) -> Dictionary:
 				w_snow = 0.84
 				w_rock = 0.16
 			elif h > 3.55:
-				# High summit rock with only selective summit snow (NO white toothpaste stripes along mountain chains!)
-				w_rock = 0.68
-				w_snow = 0.32
+				# High summit rock with only selective summit snow (NO bare grey mud flats!)
+				w_rock = 0.58
+				w_forest = 0.24
+				w_snow = 0.18
 			elif is_desert:
 				w_sand = 0.88
 				w_wheat = 0.12
 			elif h > 1.95:
-				w_rock = 0.66
-				w_forest = 0.22
+				# Lush emerald alpine mountain-forest base blending seamlessly into rock (ZERO bare grey mud!)
+				w_forest = 0.54
+				w_rock = 0.34
 				w_grass = 0.12
 			elif river_bank > 0.32:
 				# Lush emerald fertile river valleys (especially vivid along the Nile, Amazon & Danube!)

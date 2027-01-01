@@ -2207,55 +2207,62 @@ func _populate_glacial_lake(rng: RandomNumberGenerator, loader: BlueprintLoader,
 
 
 func _populate_alpine_mountain_accents(rng: RandomNumberGenerator, loader: BlueprintLoader, cx: float, cz: float) -> void:
-	# Civ 7 / Humankind proportioned alpine peaks (3.2-4.8m tall, organic height variation,
-	# framed by forested pine foothills & mossy boulders — NEVER a bloated copy-paste grey wall!)
+	# Cohesive Civ 7 / Humankind interlocking alpine range: well-proportioned central peak (4.4-5.6m)
+	# + 2 lower staggered rocky ridges (2.2-3.3m) bridging gaps + lush alpine pine forests climbing every valley!
 	var use_a := (int(absf(cx * 0.7 + cz * 0.3)) % 2 == 0)
 	var primary_id := "geology-alpine-massif-a" if use_a else "geology-alpine-massif-b"
 	var primary_key := "alpine_massif_a" if use_a else "alpine_massif_b"
 	var s_primary := _glb_norm_scale(loader, primary_id, 1.0)
 	var base_y := loader.terrain_height(cx, cz)
-	var peak_h := rng.randf_range(3.2, 4.8)
+	var peak_h := rng.randf_range(4.4, 5.6)
 	var sc_p := peak_h * s_primary
-	var spread_x := rng.randf_range(0.86, 1.04)
-	var spread_z := rng.randf_range(0.82, 0.98)
+	var spread_x := rng.randf_range(1.08, 1.24)
+	var spread_z := rng.randf_range(1.04, 1.18)
 	_queue_prop(
 		primary_key,
 		primary_id,
-		_make_xform(Vector3(cx, base_y - 0.85, cz), rng.randf_range(0.0, TAU), Vector3(sc_p * spread_x, sc_p, sc_p * spread_z)),
+		_make_xform(Vector3(cx, base_y - 1.05, cz), rng.randf_range(0.0, TAU), Vector3(sc_p * spread_x, sc_p, sc_p * spread_z)),
 		{"*": _mat_cache["geology_alpine"]}
 	)
 
-	# Lush alpine pine foothills & mossy talus boulders climbing the lower slopes (seamless ground integration!)
+	# 2 staggered lower shoulder ridges bridging naturally into neighboring peaks (eliminates isolated cone gaps!)
+	var sec_id := "geology-alpine-massif-b" if use_a else "geology-alpine-massif-a"
+	var sec_key := "alpine_massif_b" if use_a else "alpine_massif_a"
+	var s_sec := _glb_norm_scale(loader, sec_id, 1.0)
+	for si in range(2):
+		var s_ang := rng.randf_range(0.0, TAU) + float(si) * PI
+		var s_rad := rng.randf_range(1.35, 2.15)
+		var sx := cx + cos(s_ang) * s_rad
+		var sz := cz + sin(s_ang) * s_rad
+		var sy := loader.terrain_height(sx, sz)
+		if sy > 0.45:
+			var sh := rng.randf_range(2.2, 3.3) * s_sec
+			_queue_prop(sec_key, sec_id, _make_xform(Vector3(sx, sy - 0.72, sz), rng.randf_range(0.0, TAU), Vector3(sh * 1.15, sh, sh * 1.08)), {"*": _mat_cache["geology_alpine"]})
+
+	# Lush alpine pine forests climbing right up the valleys & foothills between peaks!
 	var s_pine := _glb_norm_scale(loader, "biome-pine-tree", 1.0)
-	for _p in range(7):
+	for _p in range(10):
 		var p_ang := rng.randf_range(0.0, TAU)
-		var p_rad := rng.randf_range(1.65, 2.75)
+		var p_rad := rng.randf_range(1.45, 2.95)
 		var px := cx + cos(p_ang) * p_rad
 		var pz := cz + sin(p_ang) * p_rad
-		if loader.distance_to_river(px, pz) < 0.75:
+		if loader.distance_to_river(px, pz) < 0.70:
 			continue
 		var py := loader.terrain_height(px, pz)
-		if py < 0.25 or py > 3.25:
+		if py < 0.22 or py > 4.60:
 			continue
-		var sc_t := rng.randf_range(1.05, 1.65) * s_pine
-		_queue_prop("pine", "biome-pine-tree", _make_xform(Vector3(px, py - 0.14 - _slope_sink(loader, px, pz, 0.30), pz), rng.randf_range(0.0, TAU), Vector3(sc_t * 1.15, sc_t, sc_t * 1.15)), {"leaf": _mat_cache["pine_leaf"], "bark": _mat_cache["bark_pine"]})
+		var sc_t := rng.randf_range(1.10, 1.72) * s_pine
+		_queue_prop("pine", "biome-pine-tree", _make_xform(Vector3(px, py - 0.14 - _slope_sink(loader, px, pz, 0.30), pz), rng.randf_range(0.0, TAU), Vector3(sc_t * 1.18, sc_t, sc_t * 1.18)), {"leaf": _mat_cache["pine_leaf"], "bark": _mat_cache["bark_pine"]})
 
 	var s_bm := _glb_norm_scale(loader, "biome-boulder-mossy", 1.0)
-	var s_ba := _glb_norm_scale(loader, "biome-boulder-stylized-a", 1.0)
-	for i in range(6):
-		var ang := (float(i) / 6.0) * TAU + rng.randf_range(-0.22, 0.22)
-		var rad := rng.randf_range(1.75, 2.80)
+	for i in range(4):
+		var ang := (float(i) / 4.0) * TAU + rng.randf_range(-0.25, 0.25)
+		var rad := rng.randf_range(1.85, 2.85)
 		var px := cx + cos(ang) * rad
 		var pz := cz + sin(ang) * rad
-		if loader.distance_to_river(px, pz) < 0.65:
-			continue
 		var py := loader.terrain_height(px, pz)
-		if py < 0.25 or py > 2.85:
-			continue
-		if i % 2 == 0:
-			_queue_prop("boulder_mossy", "biome-boulder-mossy", _make_xform(Vector3(px, py - 0.06, pz), rng.randf_range(0.0, TAU), Vector3.ONE * (rng.randf_range(0.28, 0.50) * s_bm)))
-		else:
-			_queue_prop("boulder_a", "biome-boulder-stylized-a", _make_xform(Vector3(px, py - 0.05, pz), rng.randf_range(0.0, TAU), Vector3.ONE * (rng.randf_range(0.22, 0.40) * s_ba)))
+		if py > 0.25 and py < 3.60:
+			_queue_prop("boulder_mossy", "biome-boulder-mossy", _make_xform(Vector3(px, py - 0.06, pz), rng.randf_range(0.0, TAU), Vector3.ONE * (rng.randf_range(0.28, 0.48) * s_bm)))
 
 
 func _populate_crystal_pond(rng: RandomNumberGenerator, loader: BlueprintLoader, cx: float, cz: float) -> void:
