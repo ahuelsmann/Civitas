@@ -90,6 +90,8 @@ var _tex_cache: Dictionary = {}
 var _mat_cache: Dictionary = {}
 var _glb_parts_cache: Dictionary = {}
 var _batches: Dictionary = {}
+var _force_disable_anti_clump: bool = false
+var _force_enable_anti_clump: bool = false
 var _obstacle_cells: Dictionary = {} # Vector2i -> Array[Vector3(x, z, radius)]
 var _spawned_land_animals: Array[Vector3] = [] # Vector3(x, z, radius) for cross-species spawn spacing
 var _wildlife_anim_mats: Array[ShaderMaterial] = []
@@ -1025,6 +1027,31 @@ func _make_xform(pos: Vector3, yaw: float, scale_v: Vector3, tilt_x: float = 0.0
 	return Transform3D(b, pos)
 
 
+func _snapshot_batch_counts() -> Dictionary:
+	var snap: Dictionary = {}
+	for k in _batches.keys():
+		snap[k] = (_batches[k]["transforms"] as Array).size()
+	return snap
+
+
+func _thin_recent_tile_batches(snap: Dictionary, keep_every_n: int, max_keep_per_batch: int) -> void:
+	# Deterministic post-generation thinning (draws ZERO RNG values -> 0% drift on subsequent tiles!).
+	# Keeps a small recognizable signature cluster (e.g. 2-3 grapevines, lavender bushes, or sunflowers).
+	for k in _batches.keys():
+		var xforms: Array = _batches[k]["transforms"]
+		var prev_n: int = int(snap.get(k, 0))
+		var added: int = xforms.size() - prev_n
+		if added <= 2:
+			continue
+		var kept: Array[Transform3D] = []
+		for i in range(added):
+			if (i % maxi(keep_every_n, 1)) == 0 and kept.size() < max_keep_per_batch:
+				kept.append(xforms[prev_n + i])
+		xforms.resize(prev_n)
+		for xf in kept:
+			xforms.append(xf)
+
+
 func _populate_all_tiles(loader: BlueprintLoader) -> void:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = loader.seed_value + 11502
@@ -1077,6 +1104,12 @@ func _populate_all_tiles(loader: BlueprintLoader) -> void:
 			_populate_archetype_prop_rules(rng, loader, cx, cz, prop_rules, is_32, is_24)
 			_populate_tile_resource(rng, loader, tile)
 			continue
+
+		var apply_thin: bool = (not _force_disable_anti_clump) and (_force_enable_anti_clump or (is_mega and str(tile.get("resource", "none")) == "none" and (((q * 7 + r * 13) & 3) != 0)))
+		var thin_snap: Dictionary = {}
+		var should_thin_this: bool = apply_thin and (biome == "lavenderMeadow" or biome == "wineHills" or biome == "sunflowerMeadow")
+		if should_thin_this:
+			thin_snap = _snapshot_batch_counts()
 
 		match biome:
 			"oakForest":
@@ -1190,6 +1223,10 @@ func _populate_all_tiles(loader: BlueprintLoader) -> void:
 				_populate_glacial_lake(rng, loader, cx, cz)
 			"edelweissMeadow":
 				_populate_edelweiss_meadow(rng, loader, cx, cz)
+
+		if should_thin_this:
+			# Keep a small recognizable signature cluster (2-3 grapevines/lavender/sunflowers) with ZERO RNG drift!
+			_thin_recent_tile_batches(thin_snap, 4, 3)
 
 		_populate_tile_resource(rng, loader, tile)
 
