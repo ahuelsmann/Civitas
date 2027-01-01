@@ -630,48 +630,100 @@ static func generate_real_world_earth(loader: RefCounted) -> Dictionary:
 					tile["is_forest"] = false
 			tile["elevation"] = "l1Lowland"
 
-	# Place 24 iconic, well-spaced Real-World landmark resources across all 6 inhabited continents!
+	# Balanced, geographically authentic Global Resource Distribution across ALL 6 continents & oceans!
+	# Every region gets a fair strategic mix of Food + Strategic + Luxury (all 27 Earth resources represented!).
 	var world_res := [
-		[-120.0, 39.0, "gold"],     # California / Rockies
-		[-100.0, 42.0, "wheat"],    # US Great Plains
-		[-82.0, 34.0, "cotton"],    # US South
-		[-99.0, 19.0, "silver"],    # Mexico
-		[-62.0, -4.0, "cocoa"],     # Amazon / Brazil
-		[-69.0, -20.0, "silver"],   # Andes
-		[-62.0, -35.0, "horses"],   # Pampas
-		[-2.0, 53.0, "coal"],       # Great Britain
-		[3.0, 45.0, "wine"],        # France
-		[12.0, 43.0, "marble"],     # Italy / Carrara
-		[14.0, 52.0, "wheat"],      # Central Europe
-		[32.0, 49.0, "wheat"],      # Ukraine
-		[31.0, 26.0, "wheat"],      # Nile Valley
-		[22.0, -26.0, "diamonds"],  # South Africa
-		[36.0, -4.0, "ivory"],      # East Africa
-		[46.0, 25.0, "oil"],        # Arabia
-		[68.0, 48.0, "horses"],     # Eurasian Steppe
-		[78.0, 22.0, "spices"],     # India
-		[81.0, 13.0, "cotton"],     # South India
-		[104.0, 31.0, "tea"],       # China Tea Hills
-		[114.0, 35.0, "silk"],      # China Silk Road
-		[138.0, 36.0, "tea"],       # Japan
-		[108.0, 14.0, "coffee"],    # SE Asia
-		[134.0, -25.0, "copper"],   # Australia
+		# --- NORTH & CENTRAL AMERICA (8) ---
+		[-120.0, 39.0, "gold", false],      # California Gold Rush
+		[-106.0, 44.0, "copper", false],    # Rockies Copper
+		[-98.0, 43.0, "wildWheat", false],  # Great Plains Wheat
+		[-88.0, 38.0, "coal", false],       # Appalachia Coal
+		[-83.0, 33.0, "cotton", false],     # US South Cotton
+		[-96.0, 29.0, "oil", false],        # Texas Gulf Oil
+		[-100.0, 20.0, "silver", false],    # Mexico Silver
+		[-86.0, 14.0, "coffee", false],     # Central America Coffee
+
+		# --- SOUTH AMERICA (6) ---
+		[-74.0, 4.0, "coffee", false],      # Colombia Coffee
+		[-62.0, -4.0, "cocoa", false],      # Amazon Cocoa
+		[-70.0, -18.0, "silver", false],    # Andes Silver (Potosí)
+		[-69.0, -24.0, "copper", false],    # Atacama Copper
+		[-46.0, -15.0, "gold", false],      # Brazil Gold
+		[-60.0, -35.0, "horses", false],    # Pampas Horses
+
+		# --- EUROPE (8) ---
+		[-2.0, 53.0, "coal", false],        # Great Britain Coal
+		[-4.0, 40.0, "wine", false],        # Iberia Wine
+		[2.0, 46.0, "truffles", false],     # France Truffles
+		[12.0, 43.0, "marble", false],      # Italy Carrara Marble
+		[14.0, 52.0, "wildWheat", false],   # Central Europe Wheat
+		[18.0, 55.0, "amber", false],       # Baltic Amber
+		[24.0, 47.0, "honey", false],       # Carpathian Honey
+		[33.0, 49.0, "wildWheat", false],   # Ukraine Breadbasket
+
+		# --- AFRICA (8) ---
+		[-5.0, 22.0, "salt", false],        # Sahara Salt Caravans
+		[31.0, 27.0, "wildWheat", false],   # Nile Valley Wheat
+		[8.0, 9.0, "oil", false],           # West Africa Oil
+		[16.0, 1.0, "cocoa", false],        # Congo Cocoa
+		[38.0, 8.0, "coffee", false],       # Ethiopia Coffee
+		[35.0, -5.0, "ivory", false],       # East Africa Ivory
+		[28.0, -26.0, "gold", false],       # Witwatersrand Gold
+		[22.0, -28.0, "diamonds", false],   # Kimberley Diamonds
+
+		# --- ASIA & MIDDLE EAST (10) ---
+		[46.0, 25.0, "oil", false],         # Arabian Oil
+		[52.0, 32.0, "salt", false],        # Persian Salt
+		[66.0, 48.0, "horses", false],      # Eurasian Steppe Horses
+		[76.0, 26.0, "cotton", false],      # India Cotton
+		[78.0, 14.0, "spices", false],      # India Spices
+		[96.0, 25.0, "jade", false],        # Myanmar / Highland Jade
+		[105.0, 31.0, "tea", false],        # China Tea Terraces
+		[114.0, 36.0, "silk", false],       # China Silk Road
+		[138.0, 36.0, "tea", false],        # Japan Tea
+		[114.0, 0.0, "spices", false],      # Spice Islands / Borneo
+
+		# --- AUSTRALIA & OCEANIA (4) ---
+		[122.0, -23.0, "copper", false],    # Western Australia Ore
+		[136.0, -27.0, "gold", false],      # Outback Gold
+		[147.0, -33.0, "coal", false],      # Eastern Australia Coal
+		[174.0, -39.0, "obsidian", false],  # New Zealand Volcanic Obsidian
+
+		# --- COASTAL & OCEAN MARINE RESOURCES (6 — strictly in water!) ---
+		[-54.0, 46.0, "fishShoal", true],   # Grand Banks North Atlantic Fish
+		[-80.0, 21.0, "pearls", true],      # Caribbean Pearls
+		[4.0, 56.0, "fishShoal", true],     # North Sea Herring
+		[53.0, 25.0, "pearls", true],       # Persian Gulf Pearls
+		[143.0, 35.0, "tuna", true],        # Pacific Tuna
+		[149.0, -19.0, "crabs", true],      # Great Barrier Reef Crabs
 	]
+	var placed_coords: Array[Vector2] = []
 	for wr in world_res:
 		var uv_r := _geo_uv(float(wr[0]), float(wr[1]))
 		var tx := min_x + uv_r.x * span_x
 		var tz := min_z + uv_r.y * span_z
+		var want_water: bool = bool(wr[3])
 		var best_t: Dictionary = {}
 		var best_d := 1e9
 		for tile in loader.tiles:
-			if str(tile.get("biome", "ocean")) == "ocean":
+			var is_w := str(tile.get("biome", "ocean")) == "ocean"
+			if is_w != want_water:
 				continue
-			var d := Vector2(float(tile.get("cx", 0.0)) - tx, float(tile.get("cz", 0.0)) - tz).length()
+			var t_pt := Vector2(float(tile.get("cx", 0.0)), float(tile.get("cz", 0.0)))
+			var too_close := false
+			for prev in placed_coords:
+				if t_pt.distance_to(prev) < 12.0:
+					too_close = true
+					break
+			if too_close:
+				continue
+			var d := t_pt.distance_to(Vector2(tx, tz))
 			if d < best_d:
 				best_d = d
 				best_t = tile
 		if not best_t.is_empty():
 			best_t["resource"] = str(wr[2])
+			placed_coords.append(Vector2(float(best_t.get("cx", 0.0)), float(best_t.get("cz", 0.0))))
 
 	var elapsed_ms := Time.get_ticks_msec() - t0
 	print("[Civitas3] Live 3D Real World Earth Map generated in %d ms (144x144)" % elapsed_ms)
