@@ -2301,11 +2301,12 @@ func _populate_coastal_cove(rng: RandomNumberGenerator, loader: BlueprintLoader,
 # Civitas #118 — 12 New Unique Landscape-Field Archetypes & 14 Natural Resources
 # ---------------------------------------------------------------------------
 func _populate_acacia_savanna(rng: RandomNumberGenerator, loader: BlueprintLoader, cx: float, cz: float) -> void:
-	var s_ac := _glb_norm_scale(loader, "biome-acacia-savanna", 1.0)
+	# Consistent AAA botanical leaf-cluster umbrella acacia trees (replaces flat low-poly icosphere blobs!)
+	var s_ac := _glb_norm_scale(loader, "biome-oak-tree-a", 1.0)
 	var s_wh := _glb_norm_scale(loader, "biome-wheat-clump", 1.0)
-	for i in range(6):
-		var ang := (float(i) / 6.0) * TAU + rng.randf_range(-0.3, 0.3)
-		var rad := 0.35 if i == 0 else rng.randf_range(1.05, 2.25)
+	for i in range(5):
+		var ang := (float(i) / 5.0) * TAU + rng.randf_range(-0.42, 0.42)
+		var rad := 0.35 if i == 0 else rng.randf_range(1.10, 2.25)
 		var px := cx + cos(ang) * rad
 		var pz := cz + sin(ang) * rad
 		if loader.distance_to_river(px, pz) < 0.85:
@@ -2313,8 +2314,11 @@ func _populate_acacia_savanna(rng: RandomNumberGenerator, loader: BlueprintLoade
 		var py := loader.terrain_height(px, pz)
 		if py < 0.14:
 			continue
-		var sc := rng.randf_range(1.05, 1.52) * s_ac
-		_queue_prop("acacia_savanna", "biome-acacia-savanna", _make_xform(Vector3(px, py - 0.12 - _slope_sink(loader, px, pz, 0.35), pz), rng.randf_range(0.0, TAU), Vector3(sc * 1.15, sc, sc * 1.15)))
+		var sc := rng.randf_range(0.92, 1.32) * s_ac
+		var is_gold := (i % 2 == 0)
+		var b_key := "savanna_gold" if is_gold else "oak_0"
+		var l_mat: Variant = _mat_cache["birch_leaf"] if is_gold else _mat_cache["oak_leaf"]
+		_queue_prop(b_key, "biome-oak-tree-a", _make_xform(Vector3(px, py - 0.12 - _slope_sink(loader, px, pz, 0.32), pz), rng.randf_range(0.0, TAU), Vector3(sc * 1.35, sc * 0.82, sc * 1.35)), {"leaf": l_mat, "bark": _mat_cache["bark_oak"]})
 	for _g in range(18):
 		var ang := rng.randf_range(0.0, TAU)
 		var rad := sqrt(rng.randf()) * 2.30
@@ -3061,12 +3065,12 @@ func _build_wildlife_multimeshes(
 		if anim_mat != null:
 			mmi.material_override = anim_mat
 		mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		# Distance-cull tiny wildlife & critters (whales/birds stay visible further out!)
+		# Keep wildlife clearly visible at close & mid-zoom (185m on huge 160x90 Earth!)
 		var pf_low := prefix.to_lower()
 		var huge_wildlife_cull: bool = _loader_ref != null and _loader_ref.tiles.size() >= 1500
 		if not (pf_low.contains("whale") or pf_low.contains("bird") or pf_low.contains("dolphin")):
-			mmi.visibility_range_end = 95.0 if huge_wildlife_cull else 155.0
-			mmi.visibility_range_end_margin = 16.0 if huge_wildlife_cull else 20.0
+			mmi.visibility_range_end = 185.0 if huge_wildlife_cull else 165.0
+			mmi.visibility_range_end_margin = 24.0
 			mmi.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_SELF
 		container.add_child(mmi)
 		result.append({"mm": mm, "local_xf": part["local_xf"]})
@@ -3383,7 +3387,7 @@ func _spawn_kingdom_wildlife(container: Node3D, loader: BlueprintLoader, tile_an
 		var motion: String = spec["motion"]
 		var per_tile: int = int(spec["per_tile"])
 		var base_max: int = int(spec["max_total"])
-		var max_total: int = mini(56, int(roundf(float(base_max) * 2.4))) if loader.tiles.size() >= 1500 else base_max
+		var max_total: int = mini(140, int(roundf(float(base_max) * 6.0))) if loader.tiles.size() >= 6000 else (mini(56, int(roundf(float(base_max) * 2.4))) if loader.tiles.size() >= 1500 else base_max)
 		var animal_r: float = float(spec["animal_r"])
 		var agents: Array[Dictionary] = []
 		var custom_data_list: Array[Color] = []

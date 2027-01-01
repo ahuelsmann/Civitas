@@ -602,33 +602,67 @@ static func generate_real_world_earth(loader: RefCounted) -> Dictionary:
 			tile["elevation"] = "l2Highland"
 			tile["is_forest"] = false
 		elif _is_geo_desert(lon, lat, n_h) and nile_tile_d > 3.6:
-			# Rich desert variety: sweeping golden dunes, rare sculptural Uluru/canyon mesas (NEVER a 50-block wall!) & green palm oases!
-			if n_reg > 0.80:
+			# Rich desert diversity (ZERO monotonous sand slabs!): dunes, oases, savanna fringes, rocky mesas & red canyons
+			var n_d2 := _fbm(u * 62.0 - 4.7, v * 52.0 + 3.9)
+			if n_reg > 0.78:
 				tile["biome"] = "desertOasis"
-			elif n_reg < 0.15:
+			elif n_reg < 0.14:
 				tile["biome"] = "redCanyon"
-			elif n_reg > 0.34 and n_reg < 0.44 and lat < -18.0:
+			elif n_d2 > 0.76:
 				tile["biome"] = "acaciaSavanna"
+			elif n_d2 < 0.16:
+				tile["biome"] = "rockyMesa"
 			else:
 				tile["biome"] = "desertDunes"
 			tile["elevation"] = "l1Lowland"
 			tile["is_forest"] = false
 		elif _is_geo_jungle(lon, lat, n_h):
-			# Rich tropical variety: Orchid Rainforest, Bamboo Groves, Mangrove Deltas & Emerald Jungle!
-			if lon > 95.0 and n_reg > 0.62:
+			# Rich tropical diversity (ZERO green monoculture!): orchids, bamboo, mangroves, sunlit clearings, ponds & jungle
+			var n_j2 := _fbm(u * 64.0 + 3.1, v * 54.0 - 6.2)
+			if n_j2 > 0.84:
+				tile["biome"] = "crystalPond"
+				tile["is_forest"] = false
+			elif n_j2 < 0.16:
+				tile["biome"] = "wildflowerMeadow" if n_reg > 0.50 else "sunflowerMeadow"
+				tile["is_forest"] = false
+			elif lon > 95.0 and n_reg > 0.58:
 				tile["biome"] = "bambooGrove"
-			elif th < 0.36:
+				tile["is_forest"] = true
+			elif th < 0.38:
 				tile["biome"] = "mangroveDelta"
-			elif n_reg < 0.36:
+				tile["is_forest"] = true
+			elif n_reg < 0.42:
 				tile["biome"] = "orchidRainforest"
+				tile["is_forest"] = true
 			else:
 				tile["biome"] = "tropicalJungle"
+				tile["is_forest"] = true
 			tile["elevation"] = "l1Lowland"
-			tile["is_forest"] = true
 		elif lat > 52.0 + (n_h - 0.5) * 7.0:
-			tile["biome"] = "cedarHighland" if n_reg > 0.64 else ("birchForest" if n_reg < 0.28 else "pineTaiga")
+			# Rich northern boreal diversity (ZERO grey pine monoculture!): birch, cedar, glacial lakes, misty moors, maples & taiga
+			var n_t2 := _fbm(u * 60.0 - 8.3, v * 48.0 + 5.1)
+			if n_t2 > 0.84:
+				tile["biome"] = "glacialLake"
+				tile["is_forest"] = false
+			elif n_t2 < 0.14:
+				tile["biome"] = "mistySwamp"
+				tile["is_forest"] = false
+			elif n_reg < 0.22:
+				tile["biome"] = "wildflowerMeadow"
+				tile["is_forest"] = false
+			elif n_reg > 0.72:
+				tile["biome"] = "cedarHighland"
+				tile["is_forest"] = true
+			elif n_reg > 0.48:
+				tile["biome"] = "birchForest"
+				tile["is_forest"] = true
+			elif n_t2 > 0.58:
+				tile["biome"] = "crimsonMapleGrove"
+				tile["is_forest"] = true
+			else:
+				tile["biome"] = "pineTaiga"
+				tile["is_forest"] = true
 			tile["elevation"] = "l1Lowland"
-			tile["is_forest"] = true
 		elif th < 0.30:
 			tile["biome"] = "coralLagoon" if absf(lat) < 25.0 else "coastalCove"
 			tile["elevation"] = "l1Lowland"
