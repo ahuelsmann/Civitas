@@ -142,20 +142,21 @@ void fragment() {
 	NORMAL_MAP = vec3(ripple_nrm.x * 0.5 + 0.5, ripple_nrm.z * 0.5 + 0.5, ripple_nrm.y * 0.5 + 0.5);
 	NORMAL_MAP_DEPTH = mix(0.16, 0.28, river_mask);
 
-	// Painterly Watercolor Wash across the ocean
+	// Painterly Watercolor Ocean with subtle underwater bathymetry ridges & jewel turquoise shelves!
 	float wash = fbm_soft(wp_xz * 0.065 + vec2(t * 0.012, -t * 0.009));
+	float bathy = fbm_soft(wp_xz * 0.018 + vec2(2.4, -1.7));
 	float detail_wash = vnoise(wp_xz * 0.34 + vec2(-t * 0.02, t * 0.018));
 
-	float open_sea_t = mix(1.0, smoothstep(1.6, 8.2, sdf_m), in_bounds);
+	float open_sea_t = mix(1.0, smoothstep(1.4, 7.2, sdf_m), in_bounds);
 	float depth_t = smoothstep(0.05, 1.95, water_depth_m);
-	float coast_shallow = (1.0 - smoothstep(0.0, 3.6, max(sdf_m, 0.0))) * in_bounds;
+	float coast_shallow = (1.0 - smoothstep(0.0, 2.8, max(sdf_m, 0.0))) * in_bounds;
 
 	float sand_shoal_t = smoothstep(0.65, 0.04, water_depth_m) * coast_shallow * (1.0 - river_mask * 0.85);
-	vec3 coastal_col = mix(shallow_tint, shoal_sand, sand_shoal_t * 0.56);
+	vec3 coastal_col = mix(shallow_tint, shoal_sand, sand_shoal_t * 0.52);
 
-	vec3 ocean_col = mix(coastal_col, mid_ocean, clamp(depth_t * 0.78 + (1.0 - coast_shallow) * 0.32, 0.0, 1.0));
-	vec3 deep_variant = deep_marine * mix(vec3(0.84, 0.92, 1.08), vec3(1.06, 1.04, 0.94), smoothstep(0.25, 0.78, wash));
-	ocean_col = mix(ocean_col, deep_variant, open_sea_t);
+	vec3 ocean_col = mix(coastal_col, mid_ocean, clamp(depth_t * 0.80 + (1.0 - coast_shallow) * 0.36, 0.0, 1.0));
+	vec3 abyss_col = deep_marine * mix(vec3(0.68, 0.80, 1.08), vec3(1.12, 1.14, 1.04), smoothstep(0.22, 0.78, bathy * 0.65 + wash * 0.35));
+	ocean_col = mix(ocean_col, abyss_col, open_sea_t);
 	ocean_col *= mix(0.92, 1.08, detail_wash);
 
 	// Sunken emerald-turquoise meandering river with subtle mossy bank-edge darkening
@@ -216,9 +217,9 @@ void fragment() {
 	float sheen_w = mix(0.38, 0.18, night_shimmer * (0.45 + 0.55 * inland_water));
 	final_col = mix(final_col, sky_sheen_color, fresnel * sheen_w * (1.0 - total_foam));
 
-	// Distance-only Painterly Aerial Perspective (#124-6)
+	// Horizon-only Painterly Aerial Perspective (ZERO milky veil even at 840m global overview!)
 	float cam_dist = length(CAMERA_POSITION_WORLD - v_world_pos);
-	float aerial_t = smoothstep(260.0, 720.0, cam_dist) * aerial_strength * 0.55;
+	float aerial_t = smoothstep(780.0, 1950.0, cam_dist) * aerial_strength * 0.32;
 	final_col = mix(final_col, aerial_color, aerial_t);
 
 	vec3 night_emit = vec3(0.0);

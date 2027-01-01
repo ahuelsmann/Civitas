@@ -421,14 +421,12 @@ static func generate_real_world_earth(loader: RefCounted) -> Dictionary:
 			var foothill_boost := 0.0
 
 			if land > 0.0:
-				# Sculpted Storybook Diorama Relief: gentle sandy beaches -> rolling hills ->
-				# soft watercolor terraces -> alpine foothills (ZERO flat paper-cutout plateaus!)
-				var inland_t := clampf(land * 22.0, 0.0, 1.0)
+				# Dramatic Sculpted 3D Storybook Diorama Relief: sandy beaches -> bold rolling hills ->
+				# terraced continental plateaus -> alpine foothills (true 3D relief visible even from 840m!)
+				var inland_t := clampf(land * 20.0, 0.0, 1.0)
 				var smooth_inland := inland_t * inland_t * (3.0 - 2.0 * inland_t)
-				var raw_hill := 0.24 + smooth_inland * (0.42 + n_macro_h * 0.65 + n_hills * 0.58) + n_detail * 12.0
-				# Subtle Humankind-style terraced contour feel on mid-hills
-				var terraced := raw_hill + sin(raw_hill * 6.2) * 0.045 * smooth_inland
-				h = terraced
+				var raw_hill := 0.24 + smooth_inland * (0.52 + n_macro_h * 0.85 + n_hills * 0.72) + n_detail * 12.0
+				h = raw_hill
 
 				# Sleek, iconic, majestic Mountain Spines (1-2 hexes wide — framed by lush green foothills, NEVER thick walls!)
 				var rockies := _geo_ridge(lon, lat, -118.0, 55.0, -106.0, 35.0, 2.0)
@@ -505,17 +503,16 @@ static func generate_real_world_earth(loader: RefCounted) -> Dictionary:
 			if h < 0.0:
 				w_sand = 0.72
 				w_pebble = 0.28
-			elif is_polar or h > 2.55:
+			elif is_polar or h > 2.85:
 				w_snow = 0.86
 				w_rock = 0.14
-			elif h > 1.65:
+			elif is_desert:
+				w_sand = 0.88
+				w_wheat = 0.12
+			elif h > 2.15:
 				w_rock = 0.72
 				w_grass = 0.20
 				w_forest = 0.08
-			elif is_desert:
-				w_sand = 0.82
-				w_wheat = 0.12
-				w_rock = 0.06 if n_ridge > 0.65 else 0.0
 			elif river_bank > 0.32:
 				# Lush emerald fertile river valleys (especially vivid along the Nile, Amazon & Danube!)
 				w_grass = 0.62

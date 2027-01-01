@@ -207,34 +207,34 @@ void fragment() {
 	vec3 albedo = vec3(0.0);
 	float rough = 0.0;
 
-	// 1. Meadows (vibrant storybook apple-emerald -> warm sunlit spring-gold watercolor harmony + crisp close-up brushwork!)
+	// 1. Meadows (VIVID Humankind 2 / Civ 7 storybook emerald -> sunlit golden-chartreuse watercolor harmony!)
 	if (w_grass > 0.005) {
-		vec3 grass_cool = mix(vec3(0.095, 0.260, 0.110), vec3(0.048, 0.215, 0.225), exoplanet_mix);
-		vec3 grass_mid  = mix(vec3(0.245, 0.415, 0.120), vec3(0.125, 0.345, 0.315), exoplanet_mix);
-		vec3 grass_warm = mix(vec3(0.510, 0.525, 0.155), vec3(0.265, 0.385, 0.375), exoplanet_mix);
+		vec3 grass_cool = mix(vec3(0.082, 0.315, 0.125), vec3(0.048, 0.235, 0.245), exoplanet_mix);
+		vec3 grass_mid  = mix(vec3(0.240, 0.485, 0.125), vec3(0.125, 0.375, 0.335), exoplanet_mix);
+		vec3 grass_warm = mix(vec3(0.560, 0.575, 0.140), vec3(0.285, 0.415, 0.395), exoplanet_mix);
 		float close_tuft = vnoise(wp_xz * 2.15 + stroke_warp * 0.30) * 0.60 + vnoise(wp_xz * 5.40 - stroke_warp * 0.20) * 0.40;
-		float meadow_dapple = smoothstep(0.20, 0.82, close_tuft);
-		vec3 g_col = mix(grass_cool, grass_mid, smoothstep(0.16, 0.54, wash_field));
-		g_col = mix(g_col, grass_warm, smoothstep(0.50, 0.88, stroke_broad * 0.55 + warp_a * 0.25 + meadow_dapple * 0.20));
-		g_col *= mix(0.84, 1.12, meadow_dapple);
-		// Warm golden-sand shoreline rim right along sea level (0.0..0.32m) — ZERO grey plastic cliff edge!
-		float shore_sand = smoothstep(0.32, 0.04, v_world_pos.y) * (1.0 - smoothstep(0.16, 0.35, slope)) * (1.0 - mars_mix);
-		vec3 warm_beach = vec3(0.76, 0.67, 0.48) * (0.92 + 0.16 * granulation);
-		g_col = mix(g_col, warm_beach, shore_sand * 0.72);
+		float meadow_dapple = smoothstep(0.18, 0.84, close_tuft);
+		vec3 g_col = mix(grass_cool, grass_mid, smoothstep(0.14, 0.52, wash_field));
+		g_col = mix(g_col, grass_warm, smoothstep(0.48, 0.86, stroke_broad * 0.55 + warp_a * 0.25 + meadow_dapple * 0.20));
+		g_col *= mix(0.82, 1.15, meadow_dapple);
+		// Warm golden-sand shoreline rim right along sea level (0.0..0.34m)
+		float shore_sand = smoothstep(0.34, 0.04, v_world_pos.y) * (1.0 - smoothstep(0.16, 0.35, slope)) * (1.0 - mars_mix);
+		vec3 warm_beach = vec3(0.86, 0.74, 0.48) * (0.92 + 0.16 * granulation);
+		g_col = mix(g_col, warm_beach, shore_sand * 0.76);
 		albedo += g_col * season_grass_tint * pigment_wash * w_grass;
-		rough  += 0.88 * w_grass;
+		rough  += 0.86 * w_grass;
 	}
-	// 2. Forest floor (rich velvety mossy-teal woodland blanket anchoring bold canopies!)
+	// 2. Forest floor (rich velvety deep-emerald woodland blanket anchoring bold canopies!)
 	if (w_forest > 0.005) {
-		vec3 for_deep = mix(vec3(0.036, 0.088, 0.052), vec3(0.075, 0.052, 0.165), exoplanet_mix);
-		vec3 for_moss = mix(vec3(0.082, 0.175, 0.072), vec3(0.145, 0.115, 0.255), exoplanet_mix);
-		vec3 for_dapple = mix(vec3(0.175, 0.270, 0.095), vec3(0.215, 0.195, 0.340), exoplanet_mix);
+		vec3 for_deep = mix(vec3(0.028, 0.115, 0.062), vec3(0.075, 0.052, 0.165), exoplanet_mix);
+		vec3 for_moss = mix(vec3(0.075, 0.225, 0.082), vec3(0.145, 0.115, 0.255), exoplanet_mix);
+		vec3 for_dapple = mix(vec3(0.185, 0.345, 0.105), vec3(0.215, 0.195, 0.340), exoplanet_mix);
 		float canopy_dapple = vnoise(wp_xz * 1.35 + stroke_warp * 0.35);
 		vec3 f_col = mix(for_deep, for_moss, smoothstep(0.18, 0.62, wash_field));
 		f_col = mix(f_col, for_dapple, smoothstep(0.58, 0.88, stroke_med * 0.6 + canopy_dapple * 0.4));
-		f_col *= mix(0.76, 1.04, smoothstep(0.22, 0.78, canopy_dapple));
+		f_col *= mix(0.76, 1.06, smoothstep(0.22, 0.78, canopy_dapple));
 		albedo += f_col * mix(vec3(1.0), season_grass_tint, 0.68) * pigment_wash * w_forest;
-		rough  += 0.94 * w_forest;
+		rough  += 0.92 * w_forest;
 	}
 	// 3. Stratified Cliff Geology
 	if (w_rock > 0.005) {
@@ -289,17 +289,17 @@ void fragment() {
 		albedo += s_col * w_snow;
 		rough  += mix(0.48, 0.74, mars_mix) * w_snow;
 	}
-	// 5. Golden Sand / Martian Rust-Dune Erg (crisp luminous golden coastal sandbars + fine wind ripples!)
+	// 5. Golden Sand / Warm Ochre-Terracotta Sahara Erg (vivid sunlit dunes — ZERO washed-out grey-beige!)
 	if (w_sand > 0.005) {
-		float dune_drift = fbm_soft(wp_xz * 0.32 + stroke_warp * 0.45 + vec2(4.2, -3.1));
-		float sand_ripple = 0.5 + 0.5 * sin(wp_xz.x * 2.4 + wp_xz.y * 1.3 + dune_drift * 5.2);
-		vec3 sand_a = mix(vec3(0.585, 0.445, 0.235), vec3(0.520, 0.245, 0.265), exoplanet_mix);
-		vec3 sand_b = mix(vec3(0.845, 0.705, 0.435), vec3(0.785, 0.465, 0.415), exoplanet_mix);
+		float dune_drift = fbm_soft(wp_xz * 0.28 + stroke_warp * 0.45 + vec2(4.2, -3.1));
+		float sand_ripple = 0.5 + 0.5 * sin(wp_xz.x * 2.1 + wp_xz.y * 1.2 + dune_drift * 5.2);
+		vec3 sand_a = mix(vec3(0.680, 0.425, 0.185), vec3(0.520, 0.245, 0.265), exoplanet_mix);
+		vec3 sand_b = mix(vec3(0.935, 0.745, 0.405), vec3(0.785, 0.465, 0.415), exoplanet_mix);
 		sand_a = mix(sand_a, vec3(0.465, 0.185, 0.092), mars_mix);
 		sand_b = mix(sand_b, vec3(0.765, 0.385, 0.195), mars_mix);
-		vec3 sand_col = mix(sand_a, sand_b, dune_drift * 0.30 + wash_field * 0.56 + sand_ripple * 0.14) * (0.93 + 0.14 * granulation) * pigment_wash;
+		vec3 sand_col = mix(sand_a, sand_b, dune_drift * 0.32 + wash_field * 0.52 + sand_ripple * 0.16) * (0.93 + 0.14 * granulation) * pigment_wash;
 		albedo += sand_col * w_sand;
-		rough  += 0.86 * w_sand;
+		rough  += 0.84 * w_sand;
 	}
 	// 6. Marsh (Humankind marshy teal-green wetland pools)
 	if (w_swamp > 0.005) {
@@ -468,9 +468,15 @@ void fragment() {
 	vec3 final_albedo = albedo * ao_tint * mix(cloud_shade, 1.0, clamp(moon_mix + europa_mix, 0.0, 1.0));
 	vec3 emit = vec3(0.0);
 
-	// Distance-only Painterly Aerial Perspective (disabled on airless Moon & Europa!)
+	// Sculpted Storybook Relief Hillshading (warm golden sunlit slopes vs cool cobalt shaded slopes — pops from 840m!)
 	float airless = clamp(moon_mix + europa_mix, 0.0, 1.0);
-	float aerial_t = smoothstep(mix(260.0, 280.0, mars_mix), mix(720.0, 760.0, mars_mix), cam_dist) * aerial_strength * 0.55 * (1.0 - airless);
+	vec3 relief_sun = normalize(vec3(0.62, 0.52, -0.58));
+	float slope_lit = clamp(dot(wn, relief_sun) * 0.5 + 0.5, 0.0, 1.0);
+	vec3 relief_tint = mix(vec3(0.76, 0.82, 0.98), vec3(1.18, 1.11, 0.96), smoothstep(0.28, 0.82, slope_lit));
+	final_albedo *= mix(vec3(1.0), relief_tint, smoothstep(0.03, 0.22, slope) * (1.0 - airless * 0.5));
+
+	// Horizon-only Painterly Aerial Perspective (ZERO milky veil even at 840m global overview!)
+	float aerial_t = smoothstep(780.0, 1950.0, cam_dist) * aerial_strength * 0.32 * (1.0 - airless);
 	final_albedo = mix(final_albedo, aerial_color, aerial_t);
 
 	// Seamless Moon / Europa outer-perimeter blend matching wegC_mars_horizon.gdshader (ZERO seam!)

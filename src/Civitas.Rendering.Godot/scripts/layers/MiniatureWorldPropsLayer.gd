@@ -1019,9 +1019,9 @@ func _populate_all_tiles(loader: BlueprintLoader) -> void:
 
 		match biome:
 			"oakForest":
-				_populate_overlapping_forest(rng, loader, cx, cz, "oak", tree_count, 0.96, 1.62, true)
+				_populate_overlapping_forest(rng, loader, cx, cz, "oak", tree_count, 1.24 if is_mega else 0.96, 2.05 if is_mega else 1.62, true)
 			"birchForest":
-				_populate_overlapping_forest(rng, loader, cx, cz, "birch", tree_count, 0.94, 1.54, true)
+				_populate_overlapping_forest(rng, loader, cx, cz, "birch", tree_count, 1.20 if is_mega else 0.94, 1.95 if is_mega else 1.54, true)
 			"cherryBlossomGrove":
 				_populate_cherry_blossom_grove(rng, loader, cx, cz, tree_count)
 			"crimsonMapleGrove":
@@ -1032,7 +1032,7 @@ func _populate_all_tiles(loader: BlueprintLoader) -> void:
 				if (not is_large) and q == 3 and r == 0:
 					_populate_alpine_pine_foothills(rng, loader, cx, cz)
 				else:
-					_populate_overlapping_forest(rng, loader, cx, cz, "pine", tree_count, 1.02, 1.68, false)
+					_populate_overlapping_forest(rng, loader, cx, cz, "pine", tree_count, 1.28 if is_mega else 1.02, 2.12 if is_mega else 1.68, false)
 			"tropicalJungle":
 				_populate_tropical_jungle(rng, loader, cx, cz, tree_count - 1)
 			"wineHills":
