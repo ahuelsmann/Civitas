@@ -610,24 +610,22 @@ static func generate_real_world_earth(loader: RefCounted) -> Dictionary:
 					var peak_t := smoothstep(0.14, 0.92, mtn_boost)
 					h += peak_t * (2.15 + n_ridge * 0.95)
 
-				# Continuous, Glistening, Slender Organic Meandering Major Rivers (sweet-spot width: never too wide, never aliased away!)
+				# Gentle lush green river valleys (NO wide jagged trench cuts — crisp 3D spline river ribbons sit on top!)
 				var miss_d := _geo_river_dist(lon, lat, -93.0, 46.0, -90.0, 29.0, 1.8)
 				var amaz_d := _geo_river_dist(lon, lat, -73.0, -4.5, -49.0, -0.5, 2.1)
 				var nile_d := _geo_river_dist(lon, lat, 32.5, 1.5, 31.2, 31.6, 1.4)
 				var yang_d := _geo_river_dist(lon, lat, 95.0, 33.0, 121.8, 31.2, 1.8)
 				var ganges_d := _geo_river_dist(lon, lat, 78.0, 30.0, 89.5, 22.0, 1.5)
-				# Slender continuous European rivers (Rhine, Danube, Elbe, Seine — high UV resolution in Hero-Europe!)
-				var danube_d := _geo_river_dist(lon, lat, 9.5, 48.2, 29.2, 45.2, 0.85) * 1.35
-				var rhine_d := _geo_river_dist(lon, lat, 8.2, 46.9, 4.4, 52.1, 0.55) * 1.45
-				var elbe_d := _geo_river_dist(lon, lat, 14.2, 50.4, 9.1, 53.9, 0.50) * 1.55
-				var seine_d := _geo_river_dist(lon, lat, 4.6, 47.6, 0.2, 49.5, 0.45) * 1.55
+				var danube_d := _geo_river_dist(lon, lat, 9.5, 48.2, 29.2, 45.2, 0.85) * 1.45
+				var rhine_d := _geo_river_dist(lon, lat, 8.2, 46.9, 4.4, 52.1, 0.55) * 1.55
+				var elbe_d := _geo_river_dist(lon, lat, 14.2, 50.4, 9.1, 53.9, 0.50) * 1.60
+				var seine_d := _geo_river_dist(lon, lat, 4.6, 47.6, 0.2, 49.5, 0.45) * 1.60
 				var eu_riv := minf(minf(danube_d, rhine_d), minf(elbe_d, seine_d))
 				var min_riv := minf(minf(minf(miss_d, amaz_d), minf(nile_d, eu_riv)), minf(yang_d, ganges_d))
-				if min_riv < 1.08:
-					river_mask = 1.0 - smoothstep(0.32, 1.08, min_riv)
-					h = lerpf(h, -0.44, river_mask)
-				if min_riv < 2.8:
-					river_bank = 1.0 - smoothstep(0.85, 2.8, min_riv)
+				if min_riv < 2.6:
+					river_bank = 1.0 - smoothstep(0.65, 2.6, min_riv)
+					# Subtle dry valley depression (stays above sea level so ocean never floods wide trenches!)
+					h = maxf(0.18, h - river_bank * 0.14)
 
 				# Exact Geographic Climate Zones with Organic Domain-Warped Borders (ZERO rectangles or straight ruler lines!)
 				var w_lat := lat + (n_hills - 0.5) * 11.0 + (n_macro_h - 0.5) * 7.5
@@ -1085,11 +1083,13 @@ static func generate_real_world_earth(loader: RefCounted) -> Dictionary:
 			best_nw["is_forest"] = false
 
 	_sync_tile_labels(loader)
+	var river_mesh := _build_real_world_river_ribbons(loader, min_x, span_x, min_z, span_z)
 	var elapsed_ms := Time.get_ticks_msec() - t0
-	print("[Civitas3] Live 3D Real World Earth Map generated in %d ms (%dx%d, 4x2 chunks)" % [elapsed_ms, RW_N, RW_N])
+	print("[Civitas3] Live 3D Real World Earth Map generated in %d ms (%dx%d, 4x2 chunks + 9 3D river ribbons)" % [elapsed_ms, RW_N, RW_N])
 
 	var result := {
 		"meshes": chunk_meshes,
+		"river_mesh": river_mesh,
 		"splat_a": ImageTexture.create_from_image(splat_a_img),
 		"splat_b": ImageTexture.create_from_image(splat_b_img),
 		"coast_sdf": ImageTexture.create_from_image(coast_img),
@@ -1187,6 +1187,80 @@ static func _geo_ridge(lon: float, lat: float, x0: float, y0: float, x1: float, 
 	var t := clampf((p - a).dot(ab) / maxf(ab.length_squared(), 1e-5), 0.0, 1.0)
 	var d := (p - (a + ab * t)).length() / maxf(width_deg, 0.5)
 	return exp(-d * d)
+
+
+static func _build_real_world_river_ribbons(loader: RefCounted, min_x: float, span_x: float, min_z: float, span_z: float) -> ArrayMesh:
+	# Razor-sharp, slender, smoothly curved 3D river ribbons following exact terrain height (ZERO jagged trenches!)
+	# [x0, y0, x1, y1, meander_deg, half_w_start, half_w_end, steps]
+	var river_defs := [
+		[-93.0, 46.0, -90.0, 29.0, 1.8, 0.34, 0.92, 64], # Mississippi
+		[-73.0, -4.5, -49.0, -0.5, 2.1, 0.40, 1.15, 72], # Amazon
+		[ 32.5,  1.5,  31.2, 31.6, 1.4, 0.34, 0.95, 72], # Nile
+		[ 95.0, 33.0, 121.8, 31.2, 1.8, 0.36, 1.00, 68], # Yangtze
+		[ 78.0, 30.0,  89.5, 22.0, 1.5, 0.32, 0.85, 52], # Ganges
+		[  9.5, 48.2,  29.2, 45.2, 0.85, 0.28, 0.72, 64], # Danube
+		[  8.2, 46.9,   4.4, 52.1, 0.55, 0.26, 0.62, 52], # Rhine
+		[ 14.2, 50.4,   9.1, 53.9, 0.50, 0.24, 0.54, 44], # Elbe
+		[  4.6, 47.6,   0.2, 49.5, 0.45, 0.24, 0.52, 40], # Seine
+	]
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+
+	for rd in river_defs:
+		var a := Vector2(float(rd[0]), float(rd[1]))
+		var b := Vector2(float(rd[2]), float(rd[3]))
+		var ab := b - a
+		var len_ab := maxf(ab.length(), 1e-4)
+		var perp_geo := Vector2(-ab.y, ab.x) / len_ab
+		var meand := float(rd[4])
+		var w0 := float(rd[5])
+		var w1 := float(rd[6])
+		var steps := int(rd[7])
+
+		var pts_3d: Array[Vector3] = []
+		for i in range(steps + 1):
+			var t := float(i) / float(steps)
+			var g := a + ab * t + perp_geo * (sin(t * PI * 3.0) * meand + sin(t * PI * 7.0) * meand * 0.35)
+			var uv := _geo_uv(g.x, g.y)
+			var wx := min_x + uv.x * span_x
+			var wz := min_z + uv.y * span_z
+			var wy: float = float(loader.terrain_height(wx, wz))
+			pts_3d.append(Vector3(wx, maxf(wy + 0.085, 0.04), wz))
+
+		var prev_l := Vector3.ZERO
+		var prev_r := Vector3.ZERO
+		for i in range(pts_3d.size()):
+			var t := float(i) / float(steps)
+			var p := pts_3d[i]
+			var p_prev := pts_3d[maxi(i - 1, 0)]
+			var p_next := pts_3d[mini(i + 1, pts_3d.size() - 1)]
+			var dir2 := Vector2(p_next.x - p_prev.x, p_next.z - p_prev.z).normalized()
+			if dir2.length_squared() < 0.01:
+				dir2 = Vector2(0.0, 1.0)
+			var side := Vector2(-dir2.y, dir2.x)
+			var hw := lerpf(w0, w1, pow(t, 0.85))
+			# Sample edge terrain heights so ribbon hugs slopes without floating or sinking
+			var lx := p.x - side.x * hw
+			var lz := p.z - side.y * hw
+			var rx := p.x + side.x * hw
+			var rz := p.z + side.y * hw
+			var ly := maxf(float(loader.terrain_height(lx, lz)) + 0.075, p.y - 0.06)
+			var ry := maxf(float(loader.terrain_height(rx, rz)) + 0.075, p.y - 0.06)
+			var left_v := Vector3(lx, maxf(ly, 0.03), lz)
+			var right_v := Vector3(rx, maxf(ry, 0.03), rz)
+			if i > 0:
+				var v0 := float(i - 1) * 0.25
+				var v1 := float(i) * 0.25
+				st.set_normal(Vector3.UP)
+				st.set_uv(Vector2(0.0, v0)); st.add_vertex(prev_l)
+				st.set_uv(Vector2(1.0, v0)); st.add_vertex(prev_r)
+				st.set_uv(Vector2(1.0, v1)); st.add_vertex(right_v)
+				st.set_uv(Vector2(0.0, v0)); st.add_vertex(prev_l)
+				st.set_uv(Vector2(1.0, v1)); st.add_vertex(right_v)
+				st.set_uv(Vector2(0.0, v1)); st.add_vertex(left_v)
+			prev_l = left_v
+			prev_r = right_v
+	return st.commit()
 
 
 static func _geo_river_dist(lon: float, lat: float, x0: float, y0: float, x1: float, y1: float, meander_deg: float) -> float:

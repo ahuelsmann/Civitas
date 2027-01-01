@@ -34,7 +34,37 @@ func build(parent: Node3D, loader: BlueprintLoader, procedural_terrain: Dictiona
 		if _proc_terrain.is_empty():
 			_build_alpine_waterfall_cascades(parent, loader)
 			_build_swamp_water_and_mist(parent, loader)
+		elif _proc_terrain.get("river_mesh") is Mesh:
+			_build_procedural_river_ribbons(parent, _proc_terrain["river_mesh"] as Mesh)
 	return not loader.has_asset_failures()
+
+
+func _build_procedural_river_ribbons(parent: Node3D, rmesh: Mesh) -> void:
+	var sh := Shader.new()
+	sh.code = """
+shader_type spatial;
+render_mode blend_mix, depth_draw_opaque, cull_disabled, diffuse_burley, specular_schlick_ggx;
+void fragment() {
+	float edge = smoothstep(0.0, 0.22, UV.x) * (1.0 - smoothstep(0.78, 1.0, UV.x));
+	float flow = sin(UV.y * 14.0 - TIME * 2.2) * 0.5 + 0.5;
+	float sparkle = pow(sin(UV.y * 28.0 - TIME * 3.4 + UV.x * 9.0) * 0.5 + 0.5, 5.0);
+	vec3 deep_c = vec3(0.09, 0.42, 0.68);
+	vec3 shallow_c = vec3(0.24, 0.72, 0.80);
+	vec3 col = mix(shallow_c, deep_c, edge * 0.82) + vec3(0.22, 0.26, 0.28) * (flow * 0.14 + sparkle * 0.28);
+	ALBEDO = col;
+	ROUGHNESS = 0.14;
+	SPECULAR = 0.65;
+	ALPHA = smoothstep(0.0, 0.16, UV.x) * (1.0 - smoothstep(0.84, 1.0, UV.x));
+}
+"""
+	var rmat := ShaderMaterial.new()
+	rmat.shader = sh
+	var rmi := MeshInstance3D.new()
+	rmi.name = "RealWorldRiverRibbons"
+	rmi.mesh = rmesh
+	rmi.material_override = rmat
+	rmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	parent.add_child(rmi)
 
 
 func restore_leckerbissen_materials(loader: BlueprintLoader) -> void:
