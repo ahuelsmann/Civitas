@@ -2674,6 +2674,15 @@ func _write_telemetry_file(
 	var vp := get_viewport()
 	var vp_size := vp.get_visible_rect().size if vp else Vector2.ZERO
 	var res_scale := float(vp.scaling_3d_scale) if vp else 1.0
+	var cam_pos_arr: Array = []
+	var cam_target_arr: Array = []
+	var cam_fov_val: float = 0.0
+	if _active_layer == "surface" and _cam_hud and _cam_hud.cam:
+		var cp: Vector3 = _cam_hud.cam.global_position
+		var ct: Vector3 = _cam_hud._current_focus
+		cam_pos_arr = [snappedf(cp.x, 0.01), snappedf(cp.y, 0.01), snappedf(cp.z, 0.01)]
+		cam_target_arr = [snappedf(ct.x, 0.01), snappedf(ct.y, 0.01), snappedf(ct.z, 0.01)]
+		cam_fov_val = snappedf(float(_cam_hud.cam.fov), 0.01)
 	var payload := {
 		"captureFile": capture_out_path,
 		"layer": _active_layer,
@@ -2684,6 +2693,9 @@ func _write_telemetry_file(
 		"season": _active_season,
 		"weather": _active_weather,
 		"preset": _active_preset_arg,
+		"cameraPos": cam_pos_arr,
+		"cameraTarget": cam_target_arr,
+		"cameraFov": cam_fov_val,
 		"mapWidth": _loader.width if _loader else 0,
 		"mapHeight": _loader.height if _loader else 0,
 		"tileCount": _loader.tiles.size() if _loader else 0,

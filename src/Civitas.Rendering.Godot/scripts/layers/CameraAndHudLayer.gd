@@ -37,6 +37,18 @@ const CAMERA_PRESETS_40X40 := {
 		"target": Vector3(66.0, 1.2, 10.0),
 		"fov": 37.5,
 	},
+	"liguria_strategic": {
+		"label": "6: #129 Liguria Strategic — Gulf of Genoa, Maritime Alps & Ligurian Apennines",
+		"pos": Vector3(4.0, 26.0, -34.0),
+		"target": Vector3(10.0, 1.5, -74.0),
+		"fov": 35.5,
+	},
+	"liguria_close": {
+		"label": "7: #129 Liguria Close — Genoa Shoreline, Coastal Valley & Rising Ridge",
+		"pos": Vector3(8.5, 11.5, -55.0),
+		"target": Vector3(10.2, 1.6, -74.2),
+		"fov": 34.5,
+	},
 }
 
 const CAMERA_PRESETS_32X32 := {
