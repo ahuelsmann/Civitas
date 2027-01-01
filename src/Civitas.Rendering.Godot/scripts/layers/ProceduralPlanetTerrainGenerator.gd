@@ -348,7 +348,7 @@ static func generate_real_world_earth(loader: RefCounted) -> Dictionary:
 	if loader == null:
 		return {}
 	var t0 := Time.get_ticks_msec()
-	const RW_N := 192
+	const RW_N := 224
 	if _rw_poly_cache.is_empty():
 		_rw_poly_cache = _build_real_world_polygons()
 
@@ -381,12 +381,12 @@ static func generate_real_world_earth(loader: RefCounted) -> Dictionary:
 		for ix in range(RW_N):
 			var u := float(ix) * inv_n # 0 = West Pacific, 1 = East Pacific
 
-			# Multi-octave Domain Warping: turns geometric continent polygons into organic coves,
-			# bays, fjords, peninsulas & natural Storybook Diorama coastlines!
-			var warp_u := (_fbm(u * 14.0 + 3.1, v * 10.0 - 1.7) - 0.5) * 0.024 + (_fbm(u * 34.0 - 2.2, v * 26.0 + 4.5) - 0.5) * 0.008
-			var warp_v := (_fbm(u * 14.0 - 5.4, v * 10.0 + 2.9) - 0.5) * 0.022 + (_fbm(u * 34.0 + 1.8, v * 26.0 - 3.3) - 0.5) * 0.008
-			var n_coast := (_fbm(u * 26.0 + 1.3, v * 18.0 - 2.1) - 0.5) * 0.014
-			var n_detail := (_fbm(u * 48.0 - 4.2, v * 36.0 + 1.7) - 0.5) * 0.007
+			# Subtle organic Domain Warping: natural coves & bays while preserving crisp,
+			# unmistakable silhouettes of Great Britain, Ireland, France, Spain & Italy!
+			var warp_u := (_fbm(u * 18.0 + 3.1, v * 14.0 - 1.7) - 0.5) * 0.012 + (_fbm(u * 40.0 - 2.2, v * 32.0 + 4.5) - 0.5) * 0.005
+			var warp_v := (_fbm(u * 18.0 - 5.4, v * 14.0 + 2.9) - 0.5) * 0.011 + (_fbm(u * 40.0 + 1.8, v * 32.0 - 3.3) - 0.5) * 0.005
+			var n_coast := (_fbm(u * 30.0 + 1.3, v * 22.0 - 2.1) - 0.5) * 0.009
+			var n_detail := (_fbm(u * 54.0 - 4.2, v * 40.0 + 1.7) - 0.5) * 0.005
 			var n_hills := _fbm(u * 24.0 + 5.7, v * 18.0 - 3.4)
 			var n_macro_h := _fbm(u * 9.5 - 1.9, v * 7.5 + 2.6)
 			var n_ridge := _ridged(u * 22.0 + 2.4, v * 17.0 - 1.1)
@@ -897,11 +897,12 @@ static func _build_real_world_polygons() -> Array:
 		[[-84,22],[-75,20],[-74,21],[-83,23]],
 		# South America (Colombia -> Venezuela -> Brazil bulge -> Rio -> Patagonia -> Chile -> Peru -> Ecuador)
 		[[-78,9],[-70,11],[-60,8],[-50,1],[-35,-6],[-38,-14],[-42,-23],[-53,-34],[-65,-43],[-68,-54],[-74,-52],[-72,-35],[-71,-18],[-81,-5]],
-		# Great Britain (clean English Channel separation from France!) & Ireland (Dublin)
-		[[-5.4,51.0],[1.5,51.4],[1.8,53.2],[-0.2,54.8],[-2.0,58.2],[-5.4,58.8],[-5.8,55.4],[-4.6,53.5],[-5.0,52.0]],
-		[[-10.4,51.8],[-6.6,52.3],[-6.3,55.3],[-10.0,54.6]],
-		# Mainland Europe + Brittany + Benelux + Denmark/Jutland + Scandinavia + Italian Boot + Greece!
-		[[-9.2,37.0],[-9.0,43.4],[-1.8,43.6],[-4.6,48.1],[-1.5,49.2],[1.8,50.1],[4.6,52.4],[8.4,54.0],[9.0,57.0],[11.2,55.5],[14.2,54.0],[19.0,54.8],[21.5,57.6],[11.0,58.0],[5.2,61.0],[12.5,66.2],[22.0,70.2],[31.0,70.0],[40.0,66.0],[60.0,68.0],[60.0,46.0],[40.0,47.0],[34.0,46.0],[28.2,41.2],[24.0,37.2],[20.0,39.2],[18.2,40.4],[16.0,38.0],[13.5,41.6],[11.0,44.2],[8.8,44.4],[5.2,43.3],[0.2,39.2],[-5.4,36.1]],
+		# Great Britain (iconic Cornwall -> Dover/London -> East Anglia -> Yorkshire -> Scotland -> Wales!) & Ireland
+		[[-5.5,50.5],[-2.0,50.8],[1.5,51.3],[1.8,52.8],[0.1,53.6],[-1.4,55.5],[-1.8,57.6],[-3.2,58.6],[-5.4,58.5],[-5.7,55.4],[-3.2,54.4],[-4.6,53.2],[-5.1,51.7],[-3.4,51.2]],
+		[[-10.4,51.8],[-6.4,52.2],[-6.0,54.8],[-7.6,55.3],[-10.1,54.2]],
+		# Mainland Europe: Unmistakable Iberian Square (Portugal + Spain + Gibraltar), Hexagon France (Biscay + Brittany + Normandy),
+		# Benelux (Amsterdam), German Bight + Denmark (Hamburg), Baltic (Berlin), Scandinavia, Italian Boot & Greece!
+		[[-9.1,37.0],[-9.4,38.8],[-8.9,41.8],[-9.2,43.3],[-5.0,43.6],[-1.7,43.4],[-1.4,45.6],[-2.4,47.4],[-4.8,48.3],[-1.7,49.4],[1.7,50.2],[4.5,52.3],[7.2,53.5],[8.6,54.1],[8.4,57.0],[10.6,57.4],[10.8,54.4],[14.2,54.0],[19.0,54.7],[21.2,57.5],[11.2,57.9],[5.2,61.0],[12.5,66.2],[22.0,70.2],[31.0,70.0],[40.0,66.0],[60.0,68.0],[60.0,46.0],[40.0,47.0],[34.0,46.0],[28.2,41.2],[24.0,37.2],[20.0,39.2],[18.2,40.4],[16.0,38.0],[13.5,41.6],[11.0,44.2],[8.8,44.4],[5.2,43.3],[3.1,42.5],[0.4,39.8],[-1.2,37.6],[-5.4,36.0],[-7.4,37.1]],
 		# Africa (Morocco -> Tunisia -> Egypt/Sinai -> Red Sea -> Horn -> Tanzania -> Cape -> Namibia -> Congo -> Gulf of Guinea -> Senegal)
 		[[-17,15],[-12,28],[-6,35],[10,37],[16,31],[25,31],[33,31],[38,21],[43,12],[51,11],[41,-2],[40,-15],[33,-26],[20,-34],[15,-26],[12,-6],[9,4],[-8,5],[-15,11]],
 		# Madagascar
