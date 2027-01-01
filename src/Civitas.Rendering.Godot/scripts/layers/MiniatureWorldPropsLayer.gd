@@ -3431,6 +3431,8 @@ func _spawn_kingdom_wildlife(container: Node3D, loader: BlueprintLoader, tile_an
 		var per_tile: int = int(spec["per_tile"])
 		var base_max: int = int(spec["max_total"])
 		var max_total: int = mini(140, int(roundf(float(base_max) * 6.0))) if loader.tiles.size() >= 6000 else (mini(56, int(roundf(float(base_max) * 2.4))) if loader.tiles.size() >= 1500 else base_max)
+		if motion == "crab_scuttle":
+			max_total = mini(max_total, 26) # Keep coastal crabs cute & rare (NEVER a crab invasion!)
 		var animal_r: float = float(spec["animal_r"])
 		var agents: Array[Dictionary] = []
 		var custom_data_list: Array[Color] = []

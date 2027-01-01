@@ -660,7 +660,8 @@ static func generate_real_world_earth(loader: RefCounted) -> Dictionary:
 				tile["biome"] = "pineTaiga"
 				tile["is_forest"] = true
 			tile["elevation"] = "l1Lowland"
-		elif th < 0.30:
+		elif th < 0.08:
+			# Only true low-tide sandbars become bare coastalCove (so Italy, Greece, UK, Japan & Denmark stay LUSH!)
 			tile["biome"] = "coralLagoon" if absf(lat) < 25.0 else "coastalCove"
 			tile["elevation"] = "l1Lowland"
 			tile["is_forest"] = false
@@ -692,24 +693,30 @@ static func generate_real_world_earth(loader: RefCounted) -> Dictionary:
 				else:
 					tile["biome"] = "oakForest" if n_v2 > 0.45 else "orchardHillside"
 					tile["is_forest"] = (tile["biome"] == "oakForest")
-			# 2. Mediterranean Europe & North Africa Coast: 8 vibrant, varied landscapes (NO monotonous orchard bands!)
+			# 2. Mediterranean Europe (Italy, Spain, Southern France, Greece) & North Africa Coast: 10 lush landscapes!
 			elif lon > -10.0 and lon < 32.0 and lat > 34.0 and lat < 45.8:
-				if f_wave > 0.22:
-					tile["biome"] = "oakForest" if n_v2 > 0.42 else "birchForest"
+				if th < 0.24 and n_v2 > 0.72:
+					tile["biome"] = "chalkCliffs"
+					tile["is_forest"] = false
+				elif n_v2 > 0.84:
+					tile["biome"] = "marbleOutcrop"
+					tile["is_forest"] = false
+				elif f_wave > 0.20:
+					tile["biome"] = "oakForest" if n_v2 > 0.40 else "birchForest"
 					tile["is_forest"] = true
-				elif n_v2 > 0.78:
+				elif n_v2 > 0.68:
 					tile["biome"] = "sunflowerMeadow"
 					tile["is_forest"] = false
-				elif n_reg > 0.72:
+				elif n_reg > 0.64:
 					tile["biome"] = "wineHills"
 					tile["is_forest"] = false
-				elif n_reg < 0.22:
+				elif n_reg < 0.24:
 					tile["biome"] = "lavenderMeadow"
 					tile["is_forest"] = false
-				elif n_v2 < 0.24:
+				elif n_v2 < 0.26:
 					tile["biome"] = "goldenWheat"
 					tile["is_forest"] = false
-				elif n_reg > 0.48 and n_reg <= 0.62:
+				elif n_reg > 0.42 and n_reg <= 0.58:
 					tile["biome"] = "orchardHillside"
 					tile["is_forest"] = false
 				else:

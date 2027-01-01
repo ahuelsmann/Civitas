@@ -329,7 +329,16 @@ func _configure_bounds(loader: BlueprintLoader, terrain_mat: ShaderMaterial) -> 
 	_loader = loader
 	_terrain_mat = terrain_mat
 
-	if loader.width >= 144:
+	if loader.width >= 176:
+		_presets = CAMERA_PRESETS_40X40
+		_min_dist = 28.0
+		_max_dist = 980.0
+		_exit_up_threshold = 1020.0
+		_exit_up_target_max = 1060.0
+		_landing_from_system_dist = 740.0
+		_pan_limit_x = 490.0
+		_pan_limit_z = 275.0
+	elif loader.width >= 144:
 		_presets = CAMERA_PRESETS_40X40
 		_min_dist = 28.0
 		_max_dist = 840.0
