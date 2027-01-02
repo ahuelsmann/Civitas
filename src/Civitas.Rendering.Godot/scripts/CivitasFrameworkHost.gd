@@ -8,6 +8,7 @@ const StartupFrameGate = preload("res://scripts/CivitasStartupFrameGate.gd")
 var use_startup_overlay := false
 var _startup_phase_started_usec: int
 var _startup_previous_phase := ""
+var _startup_phase_message := "Spielstart"
 
 # Civitas #114 — Unified 3-Zoom-Layer Civitas 3 Client
 # Modular Godot 4.7 Forward+ orchestrator consuming C# Civitas.Rendering.Contracts JSON:
@@ -400,6 +401,7 @@ func _warm_startup_view(message: String, phase: String) -> void:
 
 func _startup_checkpoint(message: String, phase: String) -> void:
 	_log_startup_phase()
+	_startup_phase_message = message
 	startup_phase_changed.emit(message)
 	await StartupFrameGate.wait_for_draw(get_tree())
 	_startup_previous_phase = phase
@@ -2665,7 +2667,7 @@ func _fail_hard_asset_gate(summary: String, failures: Array) -> void:
 	if _auto_quit:
 		get_tree().quit(1)
 	if use_startup_overlay:
-		startup_finished.emit(false, "Ein Spielinhalt konnte nicht geladen werden (%s)." % _startup_previous_phase)
+		startup_finished.emit(false, "Ein Spielinhalt konnte nicht geladen werden (%s)." % _startup_phase_message)
 
 
 func _resolve_telemetry_path(capture_out_path: String) -> String:
