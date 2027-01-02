@@ -199,6 +199,7 @@ const RESOURCE_LABELS := {
 	"salt": ["Salz", "Salt"],
 	"obsidian": ["Obsidian", "Obsidian"],
 	"truffles": ["Trüffel", "Truffles"],
+	"horses": ["Pferde", "Horses"],
 }
 
 var world_name: String = ""

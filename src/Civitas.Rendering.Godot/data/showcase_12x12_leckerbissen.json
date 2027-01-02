@@ -2581,6 +2581,18 @@
       "isProceduralPlaceholder": false
     },
     {
+      "assetId": "res-wheat-sheaf",
+      "biome": "goldenWheat",
+      "relativePath": "assets/glb/res_wheat_sheaf.glb",
+      "provenance": {
+        "sourceName": "Civitas Studio Original",
+        "author": "Civitas Art Pipeline",
+        "license": "authoredOriginal",
+        "sourceReference": "https://github.com/ahuelsmann/Civitas"
+      },
+      "isProceduralPlaceholder": false
+    },
+    {
       "assetId": "res-gold-vein",
       "biome": "goldHill",
       "relativePath": "assets/glb/res_gold_vein.glb",

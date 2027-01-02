@@ -90,6 +90,8 @@ var _tex_cache: Dictionary = {}
 var _mat_cache: Dictionary = {}
 var _glb_parts_cache: Dictionary = {}
 var _batches: Dictionary = {}
+var _force_disable_anti_clump: bool = false
+var _force_enable_anti_clump: bool = false
 var _obstacle_cells: Dictionary = {} # Vector2i -> Array[Vector3(x, z, radius)]
 var _spawned_land_animals: Array[Vector3] = [] # Vector3(x, z, radius) for cross-species spawn spacing
 var _wildlife_anim_mats: Array[ShaderMaterial] = []
@@ -168,7 +170,7 @@ func restore_leckerbissen_materials(parent: Node3D) -> void:
 	_reset_prop(_mat_cache.get("flower_pink"), Color(0.16, 0.44, 0.15), Color(0.92, 0.36, 0.66), 0.62, 0.0, 0.0)
 	_reset_prop(_mat_cache.get("flower_lavender"), Color(0.22, 0.36, 0.24), Color(0.58, 0.34, 0.92), 0.68, 0.0, 0.0)
 	_reset_prop(_mat_cache.get("gold_crystal"), Color(0.86, 0.62, 0.12), Color(1.00, 0.86, 0.28), 0.20, 0.92, 0.35)
-	_reset_prop(_mat_cache.get("marble_rock"), Color(0.76, 0.78, 0.80), Color(0.96, 0.96, 0.95), 0.48, 0.0, 0.0)
+	_reset_prop(_mat_cache.get("marble_rock"), Color(0.86, 0.88, 0.91), Color(0.99, 0.99, 0.98), 0.36, 0.0, 0.0)
 	_reset_prop(_mat_cache.get("copper_rock"), Color(0.46, 0.24, 0.16), Color(0.76, 0.44, 0.24), 0.52, 0.35, 0.05)
 	_reset_prop(_mat_cache.get("ice_spire"), Color(0.56, 0.78, 0.94), Color(0.94, 0.98, 1.00), 0.16, 0.05, 0.08)
 	_reset_prop(_mat_cache.get("lilypad"), Color(0.10, 0.38, 0.14), Color(0.32, 0.62, 0.22), 0.55, 0.0, 0.0)
@@ -649,7 +651,7 @@ func _build_materials(loader: BlueprintLoader) -> void:
 	_mat_cache["flower_pink"] = _make_prop_mat(Color(0.16, 0.44, 0.15), Color(0.92, 0.36, 0.66), 0.62, 0.0, 0.0, 0.02)
 	_mat_cache["flower_lavender"] = _make_prop_mat(Color(0.22, 0.38, 0.24), Color(0.58, 0.34, 0.92), 0.68, 0.0, 0.0, 0.02)
 	_mat_cache["gold_crystal"] = _make_prop_mat(Color(0.86, 0.62, 0.12), Color(1.00, 0.86, 0.28), 0.20, 0.92, 0.35, 0.0)
-	_mat_cache["marble_rock"] = _make_prop_mat(Color(0.76, 0.78, 0.80), Color(0.96, 0.96, 0.95), 0.48, 0.0, 0.0, 0.0)
+	_mat_cache["marble_rock"] = _make_prop_mat(Color(0.86, 0.88, 0.91), Color(0.99, 0.99, 0.98), 0.36, 0.0, 0.0, 0.0)
 	_mat_cache["copper_rock"] = _make_prop_mat(Color(0.46, 0.24, 0.16), Color(0.76, 0.44, 0.24), 0.52, 0.35, 0.05, 0.0)
 	_mat_cache["ice_spire"] = _make_prop_mat(Color(0.56, 0.78, 0.94), Color(0.94, 0.98, 1.00), 0.16, 0.05, 0.08, 0.0)
 	_mat_cache["lilypad"] = _make_prop_mat(Color(0.10, 0.38, 0.14), Color(0.32, 0.62, 0.22), 0.55, 0.0, 0.0, 0.01)
@@ -1083,16 +1085,48 @@ func _clamp_props_to_local_patch(loader: BlueprintLoader) -> void:
 				xforms.append(kt)
 
 
+func _snapshot_batch_counts() -> Dictionary:
+	var snap: Dictionary = {}
+	for k in _batches.keys():
+		snap[k] = (_batches[k]["transforms"] as Array).size()
+	return snap
+
+
+func _thin_recent_tile_batches(snap: Dictionary, keep_every_n: int, max_keep_per_batch: int) -> void:
+	# Deterministic post-generation thinning (draws ZERO RNG values -> 0% drift on subsequent tiles!).
+	# Keeps a small recognizable signature cluster (e.g. 2-3 grapevines, lavender bushes, or sunflowers).
+	for k in _batches.keys():
+		var xforms: Array = _batches[k]["transforms"]
+		var prev_n: int = int(snap.get(k, 0))
+		var added: int = xforms.size() - prev_n
+		if added <= 2:
+			continue
+		var kept: Array[Transform3D] = []
+		for i in range(added):
+			var xf: Transform3D = xforms[prev_n + i]
+			if (i % maxi(keep_every_n, 1)) == 0 and kept.size() < max_keep_per_batch:
+				kept.append(xf)
+			else:
+				var obs_r := _get_obstacle_radius_for_batch(k, xf)
+				if obs_r > 0.01:
+					_unregister_obstacle(xf.origin.x, xf.origin.z, obs_r)
+		xforms.resize(prev_n)
+		for xf in kept:
+			xforms.append(xf)
+
+
 func _populate_all_tiles(loader: BlueprintLoader) -> void:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = loader.seed_value + 11502
 	if loader.is_mars():
 		for tile in loader.tiles:
 			_populate_mars_tile(rng, loader, tile)
+			_populate_tile_resource(rng, loader, tile, false)
 		return
 	if loader.is_moon():
 		for tile in loader.tiles:
 			_populate_moon_tile(rng, loader, tile)
+			_populate_tile_resource(rng, loader, tile, false)
 		return
 	# Bypass local detail patch during scatter so RNG consumption & transforms outside patch stay 100% bit-identical!
 	var had_local_patch := not loader._local_detail_patch.is_empty()
@@ -1129,6 +1163,8 @@ func _populate_all_tiles(loader: BlueprintLoader) -> void:
 						var fz := iz + rng.randf_range(-1.8, 1.8)
 						var sc_f := rng.randf_range(0.55, 1.05) * s_ice
 						_queue_prop("glacier_spire", "biome-glacier-spire", _make_xform(Vector3(fx, WATER_Y - 0.08, fz), rng.randf_range(0.0, TAU), Vector3(sc_f * 1.65, sc_f * 0.12, sc_f * 1.45)))
+			# Ensure marine surface resources placed on ocean tiles (e.g. Pearls, CoralFish) are ALWAYS populated!
+			_populate_tile_resource(rng, loader, tile, false)
 			continue
 		var cx := float(tile["cx"])
 		var cz := float(tile["cz"])
@@ -1137,27 +1173,37 @@ func _populate_all_tiles(loader: BlueprintLoader) -> void:
 		var prop_rules: Array = tile.get("prop_rules", [])
 		if bool(tile.get("is_custom_archetype", false)) and not prop_rules.is_empty():
 			_populate_archetype_prop_rules(rng, loader, cx, cz, prop_rules, is_32, is_24)
-			_populate_tile_resource(rng, loader, tile)
+			# Custom archetypes bypass standard biome builders, so never suppress resource visuals by biome name!
+			_populate_tile_resource(rng, loader, tile, true)
 			continue
+
+		var tile_has_res: bool = str(tile.get("resource", "none")) != "none"
+		var res_clear_r: float = 1.68 if tile_has_res else 0.0
+		var eff_tree_count: int = maxi(4, tree_count / 2) if tile_has_res else tree_count
+		var apply_thin: bool = (not _force_disable_anti_clump) and (_force_enable_anti_clump or (is_mega and (not tile_has_res) and (((q * 7 + r * 13) & 3) != 0)))
+		var thin_snap: Dictionary = {}
+		var should_thin_this: bool = apply_thin and (biome == "lavenderMeadow" or biome == "wineHills" or biome == "sunflowerMeadow")
+		if should_thin_this:
+			thin_snap = _snapshot_batch_counts()
 
 		match biome:
 			"oakForest":
-				_populate_overlapping_forest(rng, loader, cx, cz, "oak", tree_count, 1.24 if is_mega else 0.96, 2.05 if is_mega else 1.62, true)
+				_populate_overlapping_forest(rng, loader, cx, cz, "oak", eff_tree_count, 1.24 if is_mega else 0.96, 2.05 if is_mega else 1.62, true, res_clear_r)
 			"birchForest":
-				_populate_overlapping_forest(rng, loader, cx, cz, "birch", tree_count, 1.20 if is_mega else 0.94, 1.95 if is_mega else 1.54, true)
+				_populate_overlapping_forest(rng, loader, cx, cz, "birch", eff_tree_count, 1.20 if is_mega else 0.94, 1.95 if is_mega else 1.54, true, res_clear_r)
 			"cherryBlossomGrove":
-				_populate_cherry_blossom_grove(rng, loader, cx, cz, tree_count)
+				_populate_cherry_blossom_grove(rng, loader, cx, cz, eff_tree_count, res_clear_r)
 			"crimsonMapleGrove":
-				_populate_crimson_maple_grove(rng, loader, cx, cz, tree_count)
+				_populate_crimson_maple_grove(rng, loader, cx, cz, eff_tree_count, res_clear_r)
 			"lavenderMeadow":
 				_populate_lavender_meadow(rng, loader, cx, cz, flower_count)
 			"pineTaiga":
 				if (not is_large) and q == 3 and r == 0:
 					_populate_alpine_pine_foothills(rng, loader, cx, cz)
 				else:
-					_populate_overlapping_forest(rng, loader, cx, cz, "pine", tree_count, 1.28 if is_mega else 1.02, 2.12 if is_mega else 1.68, false)
+					_populate_overlapping_forest(rng, loader, cx, cz, "pine", eff_tree_count, 1.28 if is_mega else 1.02, 2.12 if is_mega else 1.68, false, res_clear_r)
 			"tropicalJungle":
-				_populate_tropical_jungle(rng, loader, cx, cz, tree_count - 1)
+				_populate_tropical_jungle(rng, loader, cx, cz, maxi(3, eff_tree_count - 1), res_clear_r)
 			"wineHills":
 				_populate_curved_vineyard_terraces(rng, loader, cx, cz)
 			"goldenWheat":
@@ -1223,11 +1269,11 @@ func _populate_all_tiles(loader: BlueprintLoader) -> void:
 			"chalkCliffs":
 				_populate_chalk_cliffs(rng, loader, cx, cz)
 			"mixedForest":
-				_populate_mixed_forest(rng, loader, cx, cz, tree_count)
+				_populate_mixed_forest(rng, loader, cx, cz, eff_tree_count, res_clear_r)
 			"orchidRainforest":
-				_populate_orchid_rainforest(rng, loader, cx, cz, tree_count - 2)
+				_populate_orchid_rainforest(rng, loader, cx, cz, maxi(3, eff_tree_count - 2), res_clear_r)
 			"fernJungle":
-				_populate_fern_jungle(rng, loader, cx, cz, tree_count - 3)
+				_populate_fern_jungle(rng, loader, cx, cz, maxi(3, eff_tree_count - 3), res_clear_r)
 			"redCanyon":
 				_populate_rocky_mesa(rng, loader, cx, cz)
 			"fjordCliff":
@@ -1237,7 +1283,7 @@ func _populate_all_tiles(loader: BlueprintLoader) -> void:
 			"cypressSwamp":
 				_populate_cypress_swamp(rng, loader, cx, cz)
 			"cedarHighland":
-				_populate_overlapping_forest(rng, loader, cx, cz, "pine", tree_count, 1.15, 1.82, true)
+				_populate_overlapping_forest(rng, loader, cx, cz, "pine", eff_tree_count, 1.15, 1.82, true, res_clear_r)
 			"heatherMoor":
 				_populate_heather_moor(rng, loader, cx, cz, flower_count)
 			"terracedHills":
@@ -1252,6 +1298,10 @@ func _populate_all_tiles(loader: BlueprintLoader) -> void:
 				_populate_glacial_lake(rng, loader, cx, cz)
 			"edelweissMeadow":
 				_populate_edelweiss_meadow(rng, loader, cx, cz)
+
+		if should_thin_this:
+			# Keep a small recognizable signature cluster (2-3 grapevines/lavender/sunflowers) with ZERO RNG drift!
+			_thin_recent_tile_batches(thin_snap, 4, 3)
 
 		_populate_tile_resource(rng, loader, tile)
 
@@ -1550,7 +1600,8 @@ func _populate_overlapping_forest(
 	count: int,
 	min_h: float,
 	max_h: float,
-	add_understory: bool
+	add_understory: bool,
+	clear_center_radius: float = 0.0
 ) -> void:
 	var s_oak_a := _glb_norm_scale(loader, "biome-oak-tree-a", 1.0)
 	var s_oak_b := _glb_norm_scale(loader, "biome-oak-tree-b", 1.0)
@@ -1564,7 +1615,7 @@ func _populate_overlapping_forest(
 			break
 		var ang := rng.randf_range(0.0, TAU)
 		var max_r := 2.42 + 0.30 * sin(ang * 3.0 + cx) + 0.18 * cos(ang * 5.0 - cz)
-		var rad := sqrt(rng.randf()) * max_r
+		var rad := lerpf(clear_center_radius, max_r, rng.randf()) if clear_center_radius > 0.01 else sqrt(rng.randf()) * max_r
 		var px := cx + cos(ang) * rad
 		var pz := cz + sin(ang) * rad
 		if loader.distance_to_river(px, pz) < 0.86:
@@ -1618,7 +1669,7 @@ func _populate_overlapping_forest(
 
 
 # --- Wild Cherry-Blossom Spring Groves (Pure Tiny Glade Magic!) ---
-func _populate_cherry_blossom_grove(rng: RandomNumberGenerator, loader: BlueprintLoader, cx: float, cz: float, count: int) -> void:
+func _populate_cherry_blossom_grove(rng: RandomNumberGenerator, loader: BlueprintLoader, cx: float, cz: float, count: int, clear_center_radius: float = 0.0) -> void:
 	var s_oak_a := _glb_norm_scale(loader, "biome-oak-tree-a", 1.0)
 	var s_fb := _glb_norm_scale(loader, "biome-wildflower-b", 1.0)
 
@@ -1628,7 +1679,7 @@ func _populate_cherry_blossom_grove(rng: RandomNumberGenerator, loader: Blueprin
 			break
 		var ang := rng.randf_range(0.0, TAU)
 		var max_r := 2.40 + 0.32 * sin(ang * 3.0 + cx)
-		var rad := sqrt(rng.randf()) * max_r
+		var rad := lerpf(clear_center_radius, max_r, rng.randf()) if clear_center_radius > 0.01 else sqrt(rng.randf()) * max_r
 		var px := cx + cos(ang) * rad
 		var pz := cz + sin(ang) * rad
 		if loader.distance_to_river(px, pz) < 0.85:
@@ -1673,7 +1724,7 @@ func _populate_cherry_blossom_grove(rng: RandomNumberGenerator, loader: Blueprin
 
 
 # --- Crimson Maple Autumn Groves (Civitas #117 Micro-Variation #1) ---
-func _populate_crimson_maple_grove(rng: RandomNumberGenerator, loader: BlueprintLoader, cx: float, cz: float, count: int) -> void:
+func _populate_crimson_maple_grove(rng: RandomNumberGenerator, loader: BlueprintLoader, cx: float, cz: float, count: int, clear_center_radius: float = 0.0) -> void:
 	var s_oak_a := _glb_norm_scale(loader, "biome-oak-tree-a", 1.0)
 	var s_fa := _glb_norm_scale(loader, "biome-wildflower-a", 1.0)
 
@@ -1683,7 +1734,7 @@ func _populate_crimson_maple_grove(rng: RandomNumberGenerator, loader: Blueprint
 			break
 		var ang := rng.randf_range(0.0, TAU)
 		var max_r := 2.40 + 0.30 * sin(ang * 3.0 + cx)
-		var rad := sqrt(rng.randf()) * max_r
+		var rad := lerpf(clear_center_radius, max_r, rng.randf()) if clear_center_radius > 0.01 else sqrt(rng.randf()) * max_r
 		var px := cx + cos(ang) * rad
 		var pz := cz + sin(ang) * rad
 		if loader.distance_to_river(px, pz) < 0.85:
@@ -1794,7 +1845,7 @@ func _populate_alpine_pine_foothills(rng: RandomNumberGenerator, loader: Bluepri
 		_queue_prop("pine", "biome-pine-tree", _make_xform(Vector3(px, py - 0.04, pz), rng.randf_range(0.0, TAU), Vector3.ONE * sc), {"leaf": _mat_cache["pine_leaf"], "bark": _mat_cache["bark_pine"]})
 
 
-func _populate_tropical_jungle(rng: RandomNumberGenerator, loader: BlueprintLoader, cx: float, cz: float, count: int) -> void:
+func _populate_tropical_jungle(rng: RandomNumberGenerator, loader: BlueprintLoader, cx: float, cz: float, count: int, clear_center_radius: float = 0.0) -> void:
 	var s_jungle := _glb_norm_scale(loader, "biome-jungle-canopy", 1.0)
 	var s_palm := _glb_norm_scale(loader, "biome-palm-tropical", 1.0)
 	var s_fern := _glb_norm_scale(loader, "biome-fern-stylized", 1.0)
@@ -1804,7 +1855,8 @@ func _populate_tropical_jungle(rng: RandomNumberGenerator, loader: BlueprintLoad
 		if placed.size() >= count:
 			break
 		var ang := rng.randf_range(0.0, TAU)
-		var rad := sqrt(rng.randf()) * (2.46 + 0.30 * sin(ang * 3.0))
+		var max_r := 2.46 + 0.30 * sin(ang * 3.0)
+		var rad := lerpf(clear_center_radius, max_r, rng.randf()) if clear_center_radius > 0.01 else sqrt(rng.randf()) * max_r
 		var px := cx + cos(ang) * rad
 		var pz := cz + sin(ang) * rad
 		if loader.distance_to_river(px, pz) < 0.85:
@@ -1841,7 +1893,7 @@ func _populate_tropical_jungle(rng: RandomNumberGenerator, loader: BlueprintLoad
 
 
 # --- Mixed Conifer & Deciduous Forest (Mischwald — Civitas #119) ---
-func _populate_mixed_forest(rng: RandomNumberGenerator, loader: BlueprintLoader, cx: float, cz: float, count: int) -> void:
+func _populate_mixed_forest(rng: RandomNumberGenerator, loader: BlueprintLoader, cx: float, cz: float, count: int, clear_center_radius: float = 0.0) -> void:
 	var s_oak_a := _glb_norm_scale(loader, "biome-oak-tree-a", 1.0)
 	var s_birch := _glb_norm_scale(loader, "biome-birch-tree", 1.0)
 	var s_pine := _glb_norm_scale(loader, "biome-pine-tree", 1.0)
@@ -1852,8 +1904,9 @@ func _populate_mixed_forest(rng: RandomNumberGenerator, loader: BlueprintLoader,
 		if placed.size() >= count:
 			break
 		var ang := rng.randf_range(0.0, TAU)
-		# Keep a gentle wildlife clearing near center (rad >= 0.72) so deer/wolves/foxes patrol collision-free!
-		var rad := lerpf(0.72, 2.48, sqrt(rng.randf()))
+		# Keep a gentle wildlife/resource clearing near center so deer/wolves/resources stay unobstructed!
+		var min_r := maxf(0.72, clear_center_radius)
+		var rad := lerpf(min_r, 2.48, sqrt(rng.randf()))
 		var px := cx + cos(ang) * rad
 		var pz := cz + sin(ang) * rad
 		if loader.distance_to_river(px, pz) < 0.88:
@@ -1897,7 +1950,7 @@ func _populate_mixed_forest(rng: RandomNumberGenerator, loader: BlueprintLoader,
 
 
 # --- Orchid Rainforest (Orchideen-Regenwald — Civitas #119) ---
-func _populate_orchid_rainforest(rng: RandomNumberGenerator, loader: BlueprintLoader, cx: float, cz: float, count: int) -> void:
+func _populate_orchid_rainforest(rng: RandomNumberGenerator, loader: BlueprintLoader, cx: float, cz: float, count: int, clear_center_radius: float = 0.0) -> void:
 	var s_liana := _glb_norm_scale(loader, "flora-liana-canopy", 1.0)
 	var s_orchid := _glb_norm_scale(loader, "flora-exotic-orchids", 1.0)
 	var s_gfern := _glb_norm_scale(loader, "flora-giant-fern", 1.0)
@@ -1907,7 +1960,7 @@ func _populate_orchid_rainforest(rng: RandomNumberGenerator, loader: BlueprintLo
 		if placed.size() >= count:
 			break
 		var ang := rng.randf_range(0.0, TAU)
-		var rad := lerpf(0.82, 2.48, sqrt(rng.randf()))
+		var rad := lerpf(maxf(0.82, clear_center_radius), 2.48, sqrt(rng.randf()))
 		var px := cx + cos(ang) * rad
 		var pz := cz + sin(ang) * rad
 		if loader.distance_to_river(px, pz) < 0.85:
@@ -1954,7 +2007,7 @@ func _populate_orchid_rainforest(rng: RandomNumberGenerator, loader: BlueprintLo
 
 
 # --- Giant Fern Jungle (Riesenfarn-Dschungel — Civitas #119) ---
-func _populate_fern_jungle(rng: RandomNumberGenerator, loader: BlueprintLoader, cx: float, cz: float, count: int) -> void:
+func _populate_fern_jungle(rng: RandomNumberGenerator, loader: BlueprintLoader, cx: float, cz: float, count: int, clear_center_radius: float = 0.0) -> void:
 	var s_gfern := _glb_norm_scale(loader, "flora-giant-fern", 1.0)
 	var s_palm := _glb_norm_scale(loader, "biome-palm-tropical", 1.0)
 	var s_liana := _glb_norm_scale(loader, "flora-liana-canopy", 1.0)
@@ -1965,7 +2018,7 @@ func _populate_fern_jungle(rng: RandomNumberGenerator, loader: BlueprintLoader, 
 		if placed.size() >= max(6, count - 3):
 			break
 		var ang := rng.randf_range(0.0, TAU)
-		var rad := lerpf(0.95, 2.45, sqrt(rng.randf()))
+		var rad := lerpf(maxf(0.95, clear_center_radius), 2.45, sqrt(rng.randf()))
 		var px := cx + cos(ang) * rad
 		var pz := cz + sin(ang) * rad
 		if loader.distance_to_river(px, pz) < 0.85:
@@ -2161,17 +2214,22 @@ func _populate_gold_hill(rng: RandomNumberGenerator, loader: BlueprintLoader, cx
 
 
 func _populate_marble_outcrop(rng: RandomNumberGenerator, loader: BlueprintLoader, cx: float, cz: float) -> void:
+	# Unmistakable gleaming white Carrara marble quarry cluster (readable from strategic zoom even without labels!)
 	var s_ba := _glb_norm_scale(loader, "biome-boulder-stylized-a", 1.0)
-	for i in range(9):
-		var ang := (float(i) / 9.0) * TAU + rng.randf_range(-0.25, 0.25)
-		var rad := 0.25 if i == 0 else rng.randf_range(0.65, 1.85)
+	var allow_low := loader.is_mars() or loader.is_moon()
+	var base_y := loader.terrain_height(cx, cz)
+	if allow_low or base_y >= 0.05:
+		_queue_prop("marble_rock", "biome-boulder-stylized-a", _make_xform(Vector3(cx, base_y - 0.12 - _slope_sink(loader, cx, cz, 0.55), cz), rng.randf_range(0.0, TAU), Vector3(1.55, 1.35, 1.25) * s_ba), {"*": _mat_cache["marble_rock"]})
+	for i in range(8):
+		var ang := (float(i) / 8.0) * TAU + rng.randf_range(-0.22, 0.22)
+		var rad := rng.randf_range(0.55, 1.05) if i < 3 else rng.randf_range(1.10, 1.75)
 		var px := cx + cos(ang) * rad
 		var pz := cz + sin(ang) * rad
 		var py := loader.terrain_height(px, pz)
-		if py < 0.22:
+		if not allow_low and py < 0.05:
 			continue
-		var th := rng.randf_range(0.55, 0.92) if i < 2 else rng.randf_range(0.32, 0.58)
-		_queue_prop("marble_rock", "biome-boulder-stylized-a", _make_xform(Vector3(px, py - 0.18 - _slope_sink(loader, px, pz, 0.45), pz), rng.randf_range(0.0, TAU), Vector3(th * 1.15, th * 1.25, th) * s_ba), {"*": _mat_cache["marble_rock"]})
+		var th := rng.randf_range(0.75, 1.08) if i < 3 else rng.randf_range(0.42, 0.68)
+		_queue_prop("marble_rock", "biome-boulder-stylized-a", _make_xform(Vector3(px, py - 0.14 - _slope_sink(loader, px, pz, 0.45), pz), rng.randf_range(0.0, TAU), Vector3(th * 1.25, th * 1.15, th * 0.95) * s_ba), {"*": _mat_cache["marble_rock"]})
 
 
 func _populate_copper_crag(rng: RandomNumberGenerator, loader: BlueprintLoader, cx: float, cz: float) -> void:
@@ -2913,10 +2971,11 @@ func _populate_edelweiss_meadow(rng: RandomNumberGenerator, loader: BlueprintLoa
 			_queue_prop("boulder_mossy", "biome-boulder-mossy", _make_xform(Vector3(px, py - 0.08, pz), rng.randf_range(0.0, TAU), Vector3.ONE * (rng.randf_range(0.26, 0.44) * s_bm)))
 
 
-func _populate_tile_resource(rng: RandomNumberGenerator, loader: BlueprintLoader, tile: Dictionary) -> void:
+func _populate_tile_resource(rng: RandomNumberGenerator, loader: BlueprintLoader, tile: Dictionary, skip_biome_dedup: bool = false) -> void:
 	var res: String = str(tile.get("resource", "none"))
-	if res == "none" or res == "wildWheat" or res == "wildWine" or res == "wine" or res == "marble" or res == "coralFish" or res == "goldOre" or res == "copperIron":
+	if res == "none" or res.is_empty():
 		return
+	var biome: String = "" if skip_biome_dedup else str(tile.get("biome", ""))
 	var cx := float(tile["cx"])
 	var cz := float(tile["cz"])
 
@@ -2924,134 +2983,209 @@ func _populate_tile_resource(rng: RandomNumberGenerator, loader: BlueprintLoader
 		# Handled as animated living coastal/marine wildlife in _spawn_living_wildlife()!
 		return
 
+	# Dedicated composite resources (skip only if standard biome already drew the exact same visual!)
+	if res == "marble":
+		if biome != "marbleOutcrop":
+			_populate_marble_outcrop(rng, loader, cx, cz)
+		return
+	if res == "wine" or res == "wildWine":
+		if biome != "wineHills" and biome != "wildflowerMeadow" and biome != "orchardHillside":
+			_populate_curved_vineyard_terraces(rng, loader, cx, cz)
+		return
+	if res == "horses":
+		var s_horse := _glb_norm_scale(loader, "wildlife-horse", 1.0)
+		for hi in range(3):
+			var ang_h := (float(hi) / 3.0) * TAU + rng.randf_range(-0.35, 0.35)
+			var rad_h := 0.45 if hi == 0 else rng.randf_range(0.85, 1.45)
+			var hx := cx + cos(ang_h) * rad_h
+			var hz := cz + sin(ang_h) * rad_h
+			var hy := loader.terrain_height(hx, hz)
+			if hy > 0.08:
+				var hs := rng.randf_range(0.78, 0.96) * s_horse
+				_queue_prop("res_horses", "wildlife-horse", _make_xform(Vector3(hx, hy - 0.02, hz), rng.randf_range(0.0, TAU), Vector3.ONE * hs))
+		return
+
 	var res_asset := ""
 	var batch_key := ""
-	var target_h := 0.78
-	var count := 3
+	var target_h := 0.88
+	var count := 4
 	var is_water_level := false
 	match res:
-		"gold":
+		"wildWheat":
+			if biome == "goldenWheat":
+				return
+			# Dedicated ultra-light single-mesh Golden Wheat Sheaf GLB (220 tris, 49x lighter than wheat_stalk_clump!)
+			res_asset = "res-wheat-sheaf"
+			batch_key = "res_wheat_sheaf"
+			target_h = 0.95
+			count = 4
+		"gold", "goldOre":
+			if biome == "goldHill":
+				return
 			res_asset = "res-gold-vein"
 			batch_key = "res_gold_vein"
-			target_h = 0.85
+			target_h = 0.98
 			count = 4
 		"silver":
 			res_asset = "res-silver-vein"
 			batch_key = "res_silver_vein"
-			target_h = 0.85
+			target_h = 0.96
 			count = 4
-		"copper":
+		"copper", "copperIron":
+			if biome == "copperCrag":
+				return
 			res_asset = "res-copper-vein"
 			batch_key = "res_copper_vein"
-			target_h = 0.82
+			target_h = 0.94
 			count = 4
 		"coal":
 			res_asset = "res-coal-seam"
 			batch_key = "res_coal_seam"
-			target_h = 0.76
+			target_h = 0.90
 			count = 4
 		"oil":
 			res_asset = "res-oil-seep"
 			batch_key = "res_oil_seep"
-			target_h = 0.45
-			count = 3
+			target_h = 0.56
+			count = 4
 		"diamonds":
 			res_asset = "res-diamond-crystal"
 			batch_key = "res_diamond_crystal"
-			target_h = 0.92
+			target_h = 1.02
 			count = 4
 		"cotton":
 			res_asset = "res-cotton-bolls"
 			batch_key = "res_cotton_bolls"
-			target_h = 0.65
+			target_h = 0.78
 			count = 5
 		"pearls":
 			res_asset = "res-pearl-oysters"
 			batch_key = "res_pearl_oysters"
-			target_h = 0.56
+			target_h = 0.72
+			count = 5
+			is_water_level = true
+		"coralFish":
+			# Distinct marine fish-shoal asset (visually distinct from pearls!)
+			if biome == "coralLagoon":
+				return
+			res_asset = "res-fish-shoal"
+			batch_key = "res_coral_fish"
+			target_h = 0.80
 			count = 4
 			is_water_level = true
 		"amber":
 			res_asset = "res-amber-resin"
 			batch_key = "res_amber_resin"
-			target_h = 0.58
+			target_h = 0.74
 			count = 4
 		"spices":
 			res_asset = "res-spice-blossoms"
 			batch_key = "res_spice_blossoms"
-			target_h = 0.72
+			target_h = 0.82
 			count = 5
 		"jade":
 			res_asset = "res-jade-outcrop"
 			batch_key = "res_jade_outcrop"
-			target_h = 0.84
+			target_h = 0.96
 			count = 4
 		"tea":
 			res_asset = "res-tea-terraces"
 			batch_key = "res_tea_terraces"
-			target_h = 0.62
+			target_h = 0.72
 			count = 4
 		"coffee":
 			res_asset = "res-coffee-shrubs"
 			batch_key = "res_coffee_shrubs"
-			target_h = 0.76
+			target_h = 0.84
 			count = 4
 		"cocoa":
 			res_asset = "res-cocoa-pods"
 			batch_key = "res_cocoa_pods"
-			target_h = 0.88
-			count = 3
+			target_h = 0.96
+			count = 4
 		"silk":
 			res_asset = "res-silk-cocoons"
 			batch_key = "res_silk_cocoons"
-			target_h = 0.80
-			count = 3
+			target_h = 0.88
+			count = 4
 		"ivory":
 			res_asset = "res-ivory-tusks"
 			batch_key = "res_ivory_tusks"
-			target_h = 0.78
+			target_h = 0.88
 			count = 3
 		"salt":
 			res_asset = "res-salt-crystals"
 			batch_key = "res_salt_crystals"
-			target_h = 0.72
-			count = 4
+			target_h = 0.86
+			count = 5
 		"obsidian":
 			res_asset = "res-obsidian-spires"
 			batch_key = "res_obsidian_spires"
-			target_h = 0.94
+			target_h = 1.06
 			count = 4
 		"truffles":
 			res_asset = "res-truffle-mounds"
 			batch_key = "res_truffle_mounds"
-			target_h = 0.48
+			target_h = 0.62
+			count = 5
+		# Temporary Earth mineral/flora placeholders for exotic exoplanet resources (dedicated exo-GLBs planned in next art wave)
+		"exo_cryonite":
+			res_asset = "res-diamond-crystal"
+			batch_key = "res_diamond_crystal"
+			target_h = 1.06
 			count = 4
+		"exo_aether":
+			res_asset = "res-obsidian-spires"
+			batch_key = "res_obsidian_spires"
+			target_h = 1.08
+			count = 4
+		"exo_solarite":
+			res_asset = "res-amber-resin"
+			batch_key = "res_amber_resin"
+			target_h = 0.86
+			count = 4
+		"exo_titanium":
+			res_asset = "res-silver-vein"
+			batch_key = "res_silver_vein"
+			target_h = 0.96
+			count = 4
+		"exo_xenolith":
+			res_asset = "res-jade-outcrop"
+			batch_key = "res_jade_outcrop"
+			target_h = 0.98
+			count = 4
+		"exo_biolum":
+			res_asset = "res-spice-blossoms"
+			batch_key = "res_spice_blossoms"
+			target_h = 0.88
+			count = 5
 		"honey":
-			# Warm golden-amber wildflower honey clusters
+			# Warm golden-amber wildflower honey clusters (distinct from res-wheat-sheaf!)
 			var s_fa := _glb_norm_scale(loader, "biome-wildflower-a", 1.0)
-			for i in range(6):
-				var ang := (float(i) / 6.0) * TAU + rng.randf_range(-0.2, 0.2)
-				var px := cx + cos(ang) * rng.randf_range(0.35, 1.45)
-				var pz := cz + sin(ang) * rng.randf_range(0.35, 1.45)
+			for i in range(8):
+				var ang := (float(i) / 8.0) * TAU + rng.randf_range(-0.2, 0.2)
+				var px := cx + cos(ang) * rng.randf_range(0.30, 1.45)
+				var pz := cz + sin(ang) * rng.randf_range(0.30, 1.45)
 				var py := loader.terrain_height(px, pz)
-				if py > 0.14:
-					_queue_prop("flower_warm", "biome-wildflower-a", _make_xform(Vector3(px, py - 0.01, pz), rng.randf_range(0.0, TAU), Vector3.ONE * (rng.randf_range(0.28, 0.38) * s_fa)), {"*": _mat_cache["flower_warm"]})
+				if py > 0.10:
+					_queue_prop("flower_warm", "biome-wildflower-a", _make_xform(Vector3(px, py - 0.01, pz), rng.randf_range(0.0, TAU), Vector3.ONE * (rng.randf_range(0.34, 0.46) * s_fa)), {"*": _mat_cache["flower_warm"]})
 			return
 		_:
 			return
 
+	var is_airless_or_dry := loader.is_mars() or loader.is_moon()
 	var norm_s := _glb_norm_scale(loader, res_asset, 1.0)
 	for i in range(count):
 		var ang := (float(i) / float(count)) * TAU + rng.randf_range(-0.35, 0.35)
 		var rad := 0.35 if i == 0 else rng.randf_range(0.78, 1.65)
 		var px := cx + cos(ang) * rad
 		var pz := cz + sin(ang) * rad
-		if not is_water_level and loader.distance_to_river(px, pz) < 0.75:
+		if not is_water_level and not is_airless_or_dry and loader.distance_to_river(px, pz) < 0.75:
 			continue
 		var py := loader.terrain_height(px, pz)
 		var res_sink := (0.09 if (res == "cotton" or res == "spices") else 0.18) + _slope_sink(loader, px, pz, 0.42)
 		var y_pos := maxf(py, WATER_Y + 0.02) if is_water_level else (py - res_sink)
-		if (not is_water_level) and py < 0.12:
+		if (not is_water_level) and (not is_airless_or_dry) and py < 0.12:
 			continue
 		var sc := rng.randf_range(target_h * 0.82, target_h * 1.18) * norm_s
 		_queue_prop(batch_key, res_asset, _make_xform(Vector3(px, y_pos, pz), rng.randf_range(0.0, TAU), Vector3.ONE * sc))
