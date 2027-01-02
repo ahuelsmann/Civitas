@@ -675,8 +675,10 @@ func get_tile_yields(tile: Dictionary) -> Dictionary:
 		"copperIron", "copper":
 			prod += 2
 		"coal":
+			food -= 1
 			prod += 2
 		"oil":
+			food -= 1
 			prod += 3
 		"cotton":
 			food += 1
@@ -730,6 +732,10 @@ func get_tile_yields(tile: Dictionary) -> Dictionary:
 		"truffles":
 			food += 2
 			beauty += 2
+		"horses":
+			food += 1
+			prod += 2
+	food = maxi(food, 0)
 	return {
 		"food": food,
 		"production": prod,

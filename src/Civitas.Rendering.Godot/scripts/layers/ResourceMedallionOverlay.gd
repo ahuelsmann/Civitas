@@ -45,6 +45,7 @@ const RESOURCE_META := {
 	"obsidian": ["Ob", CATEGORY_STRATEGIC],
 	"salt": ["Na", CATEGORY_STRATEGIC],
 	"ivory": ["El", CATEGORY_STRATEGIC],
+	"horses": ["Pf", CATEGORY_STRATEGIC],
 
 	"wildWheat": ["Wz", CATEGORY_FOOD],
 	"fishShoal": ["Fi", CATEGORY_FOOD],
