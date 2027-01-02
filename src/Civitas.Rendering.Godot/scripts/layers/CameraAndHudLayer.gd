@@ -261,6 +261,8 @@ const CAMERA_PRESETS_5X5 := {
 	},
 }
 
+static var active_default_exit_up_threshold: float = 290.0
+
 var cam: Camera3D
 var active_preset: String = "wide"
 var hex_grid_enabled: bool = false
@@ -446,6 +448,7 @@ func _configure_bounds(loader: BlueprintLoader, terrain_mat: ShaderMaterial) -> 
 	_default_exit_up_threshold = _exit_up_threshold
 	_default_exit_up_target_max = _exit_up_target_max
 	_default_landing_from_system_dist = _landing_from_system_dist
+	active_default_exit_up_threshold = _default_exit_up_threshold
 
 	if _custom_min_dist_override > 0.0:
 		apply_custom_zoom_bounds(_custom_min_dist_override, _custom_exit_up_override)

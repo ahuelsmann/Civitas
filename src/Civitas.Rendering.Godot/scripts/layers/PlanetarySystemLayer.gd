@@ -157,59 +157,89 @@ static func _safe_str_field(d: Dictionary, key: String) -> String:
 	return "" if (s.is_empty() or s == "<null>") else s
 
 
+func _make_moon_dict(raw_md: Dictionary) -> Dictionary:
+	var md: Dictionary = raw_md.duplicate(true)
+	md["canLand"] = bool(raw_md.get("canLand", false))
+	md["isMoon"] = true
+	md["surfaceBlueprintId"] = _safe_str_field(raw_md, "surfaceBlueprintId")
+	return md
+
+
 func _find_closest_body_in_space(world_xz: Vector3, use_global: bool, landable_only: bool = true) -> Dictionary:
 	_update_planet_positions()
 	var s_scale := 1.0
 	if use_global and root != null:
 		s_scale = maxf(root.global_transform.basis.get_scale().x, 1e-4)
 
-	var best_planet_d2 := 1e12
-	var best_planet: Dictionary = {}
-	var inside_any_planet_radius := false
+	# Rule A (Unified #1756 + #1759): Visible planet body first (visual_radius * 1.05), landable OR not!
+	var hit_planet_d2 := 1e12
+	var hit_planet_entry: Dictionary = {}
+	var fallback_planet_d2 := 1e12
+	var fallback_planet: Dictionary = {}
 
-	# Pass 1: Evaluate planets first; if cursor lies inside any planet's click radius, planet always wins over overlapping moons!
 	for pe in _planet_entries:
 		var d: Dictionary = pe["data"]
-		if landable_only and not bool(d.get("canLand", false)):
-			continue
 		var node: Node3D = pe["node"]
 		var ppos: Vector3 = node.global_position if use_global else node.position
 		var dx := ppos.x - world_xz.x
 		var dz := ppos.z - world_xz.z
 		var d2 := dx * dx + dz * dz
-		var p_hit_r := maxf(float(pe.get("visual_radius", 0.5)) * 2.4, 0.72) * s_scale
-		if d2 <= p_hit_r * p_hit_r:
-			inside_any_planet_radius = true
-		if d2 < best_planet_d2:
-			best_planet_d2 = d2
-			best_planet = d
+		var vis_r := float(pe.get("visual_radius", 0.5)) * 1.05 * s_scale
+		if d2 <= vis_r * vis_r and d2 < hit_planet_d2:
+			hit_planet_d2 = d2
+			hit_planet_entry = pe
+		if (not landable_only or bool(d.get("canLand", false))) and d2 < fallback_planet_d2:
+			fallback_planet_d2 = d2
+			fallback_planet = d
 
-	# Pass 2: A moon wins ONLY when explicitly landable (unless landable_only=false) AND cursor is strictly inside the moon's click radius AND NOT inside any planet's click radius!
-	if not inside_any_planet_radius:
-		var best_moon_d2 := 1e12
-		var best_moon: Dictionary = {}
+	if not hit_planet_entry.is_empty():
+		var hd: Dictionary = hit_planet_entry["data"]
+		if not landable_only or bool(hd.get("canLand", false)):
+			return hd
+		# Hit planet is NOT landable -> pick its nearest landable moon (e.g. Jupiter->Europa, Saturn->Titan); if none, block landing!
+		var hit_pid := str(hd.get("id", ""))
+		var best_pm_d2 := 1e12
+		var best_pm: Dictionary = {}
 		for me in _moon_entries:
+			if str(me.get("parent_id", "")) != hit_pid:
+				continue
 			var raw_md: Dictionary = me["data"]
-			var moon_can_land := bool(raw_md.get("canLand", false))
-			if landable_only and not moon_can_land:
+			if not bool(raw_md.get("canLand", false)):
 				continue
 			var gpos := (me["node"] as Node3D).global_position
 			var mpos: Vector3 = gpos if use_global else (root.to_local(gpos) if root else gpos)
 			var dx := mpos.x - world_xz.x
 			var dz := mpos.z - world_xz.z
 			var d2 := dx * dx + dz * dz
-			var m_hit_r := maxf(float(me.get("visual_radius", 0.25)) * 2.4, 0.72) * s_scale
-			if d2 <= m_hit_r * m_hit_r and d2 < best_moon_d2:
-				best_moon_d2 = d2
-				var md: Dictionary = raw_md.duplicate(true)
-				md["canLand"] = moon_can_land
-				md["isMoon"] = true
-				md["surfaceBlueprintId"] = _safe_str_field(raw_md, "surfaceBlueprintId")
-				best_moon = md
-		if not best_moon.is_empty():
-			return best_moon
+			if d2 < best_pm_d2:
+				best_pm_d2 = d2
+				best_pm = _make_moon_dict(raw_md)
+		if not best_pm.is_empty():
+			return best_pm
+		return {"_blocked_non_landable": true, "id": str(hd.get("id", ""))}
 
-	return best_planet
+	# Rule B: Else nearest moon whose click radius is hit (max(2.4 * r, 0.72))
+	var best_moon_d2 := 1e12
+	var best_moon: Dictionary = {}
+	for me in _moon_entries:
+		var raw_md: Dictionary = me["data"]
+		var moon_can_land := bool(raw_md.get("canLand", false))
+		if landable_only and not moon_can_land:
+			continue
+		var gpos := (me["node"] as Node3D).global_position
+		var mpos: Vector3 = gpos if use_global else (root.to_local(gpos) if root else gpos)
+		var dx := mpos.x - world_xz.x
+		var dz := mpos.z - world_xz.z
+		var d2 := dx * dx + dz * dz
+		var m_hit_r := maxf(float(me.get("visual_radius", 0.25)) * 2.4, 0.72) * s_scale
+		if d2 <= m_hit_r * m_hit_r and d2 < best_moon_d2:
+			best_moon_d2 = d2
+			best_moon = _make_moon_dict(raw_md)
+	if not best_moon.is_empty():
+		return best_moon
+
+	# Rule C: Fallback to nearest landable planet
+	return fallback_planet
 
 
 func find_closest_planet_to_world_global(world_xz: Vector3, landable_only: bool = true) -> Dictionary:
@@ -565,6 +595,10 @@ func update(delta: float) -> void:
 			_pending_enter_down = false
 			var probe_xz := _last_zoom_world_xz if _has_last_zoom_world else _current_focus
 			var target_planet := find_closest_planet_to_world(probe_xz, true)
+			if bool(target_planet.get("_blocked_non_landable", false)):
+				# Non-landable planet with no landable moons -> stay in system, never fall back to selected_planet!
+				_target_dist = maxf(_target_dist, ENTER_SURFACE_THRESHOLD + 0.6)
+				return
 			if target_planet.is_empty():
 				target_planet = selected_planet
 			if not target_planet.is_empty():
@@ -1034,60 +1068,74 @@ func _update_labels() -> void:
 func _pick_planet_at(screen_pos: Vector2) -> bool:
 	if cam == null:
 		return false
-	var s := root.scale.x if (embedded_mode and root) else 1.0
+	var s := maxf(root.global_transform.basis.get_scale().x, 1e-4) if (embedded_mode and root) else 1.0
 	var ro := cam.project_ray_origin(screen_pos)
 	var rd := cam.project_ray_normal(screen_pos)
-	var best_dist := 1e9
 	var best_id := ""
 	var best_data: Dictionary = {}
 
+	# Rule A (Unified #1756 + #1759): Visible planet body first (visual_radius * 1.05), wins over overlapping moons!
+	var best_vis_dist := 1e9
 	for pe in _planet_entries:
 		var center: Vector3 = (pe["node"] as Node3D).global_position
-		var pick_r := maxf(float(pe["visual_radius"]) * 1.65, 1.35) * s
+		var vis_r := float(pe["visual_radius"]) * 1.05 * s
 		var oc := center - ro
 		var proj := oc.dot(rd)
 		if proj < 0.0:
 			continue
 		var perp2 := oc.length_squared() - proj * proj
-		if perp2 <= pick_r * pick_r and proj < best_dist:
-			best_dist = proj
+		if perp2 <= vis_r * vis_r and proj < best_vis_dist:
+			best_vis_dist = proj
 			best_data = pe["data"]
 			best_id = str(best_data.get("id", ""))
 
-	for me in _moon_entries:
-		var m_center: Vector3 = (me["node"] as Node3D).global_position
-		var m_pick_r := maxf(float(me["visual_radius"]) * 2.4, 0.72) * s
-		var moc := m_center - ro
-		var mproj := moc.dot(rd)
-		if mproj < 0.0:
-			continue
-		var mperp2 := moc.length_squared() - mproj * mproj
-		if mperp2 <= m_pick_r * m_pick_r and mproj < best_dist:
-			best_dist = mproj
-			var md: Dictionary = (me["data"] as Dictionary).duplicate(true)
-			var mkind := str(md.get("kind", "barrenRock"))
-			var explicit_surf := _safe_str_field(md, "surfaceBlueprintId")
-			md["canLand"] = bool(md.get("canLand", false))
-			md["isMoon"] = true
-			md["surfaceBlueprintId"] = explicit_surf if not explicit_surf.is_empty() else ("kepler" if (mkind == "iceWorld" or mkind == "exoplanetLush") else ("earth" if (mkind == "terrestrialEarth" or mkind == "oceanWorld") else "mars"))
-			best_data = md
-			best_id = str(md.get("id", ""))
+	# Rule B: Else nearest moon inside moon click radius (max(2.4 * r, 0.72))
+	if best_id.is_empty():
+		var best_moon_dist := 1e9
+		for me in _moon_entries:
+			var m_center: Vector3 = (me["node"] as Node3D).global_position
+			var m_pick_r := maxf(float(me["visual_radius"]) * 2.4, 0.72) * s
+			var moc := m_center - ro
+			var mproj := moc.dot(rd)
+			if mproj < 0.0:
+				continue
+			var mperp2 := moc.length_squared() - mproj * mproj
+			if mperp2 <= m_pick_r * m_pick_r and mproj < best_moon_dist:
+				best_moon_dist = mproj
+				best_data = _make_moon_dict(me["data"] as Dictionary)
+				best_id = str(best_data.get("id", ""))
 
-	for re in _resource_entries:
-		var r_center: Vector3 = (re["node"] as Node3D).global_position
-		var r_pick_r := 1.65 * s
-		var roc := r_center - ro
-		var rproj := roc.dot(rd)
-		if rproj < 0.0:
-			continue
-		var rperp2 := roc.length_squared() - rproj * rproj
-		if rperp2 <= r_pick_r * r_pick_r and rproj < best_dist:
-			best_dist = rproj
-			var rd_copy: Dictionary = (re["data"] as Dictionary).duplicate(true)
-			rd_copy["isSpaceResource"] = true
-			rd_copy["canLand"] = false
-			best_data = rd_copy
-			best_id = str(rd_copy.get("id", ""))
+	# Rule C: Else nearest planet in generous click radius (max(1.65 * r, 1.35)) or space resource
+	if best_id.is_empty():
+		var best_gen_dist := 1e9
+		for pe in _planet_entries:
+			var center: Vector3 = (pe["node"] as Node3D).global_position
+			var pick_r := maxf(float(pe["visual_radius"]) * 1.65, 1.35) * s
+			var oc := center - ro
+			var proj := oc.dot(rd)
+			if proj < 0.0:
+				continue
+			var perp2 := oc.length_squared() - proj * proj
+			if perp2 <= pick_r * pick_r and proj < best_gen_dist:
+				best_gen_dist = proj
+				best_data = pe["data"]
+				best_id = str(best_data.get("id", ""))
+
+		for re in _resource_entries:
+			var r_center: Vector3 = (re["node"] as Node3D).global_position
+			var r_pick_r := 1.65 * s
+			var roc := r_center - ro
+			var rproj := roc.dot(rd)
+			if rproj < 0.0:
+				continue
+			var rperp2 := roc.length_squared() - rproj * rproj
+			if rperp2 <= r_pick_r * r_pick_r and rproj < best_gen_dist:
+				best_gen_dist = rproj
+				var rd_copy: Dictionary = (re["data"] as Dictionary).duplicate(true)
+				rd_copy["isSpaceResource"] = true
+				rd_copy["canLand"] = false
+				best_data = rd_copy
+				best_id = str(rd_copy.get("id", ""))
 
 	if not best_id.is_empty():
 		var now_ms := Time.get_ticks_msec()

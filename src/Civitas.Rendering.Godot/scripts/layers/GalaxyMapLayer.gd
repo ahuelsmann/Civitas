@@ -991,6 +991,9 @@ func update(delta: float) -> void:
 		if _embedded_system and on_zoom_enter_surface.is_valid():
 			var probe_xz := _last_zoom_world_xz if _has_last_zoom_world else _current_focus
 			var target_planet: Dictionary = _embedded_system.find_closest_planet_to_world_global(probe_xz, true)
+			if bool(target_planet.get("_blocked_non_landable", false)):
+				_target_dist = maxf(_target_dist, ENTER_SURFACE_THRESHOLD + 0.6)
+				return
 			if target_planet.is_empty():
 				target_planet = _embedded_system.selected_planet
 			if not target_planet.is_empty():

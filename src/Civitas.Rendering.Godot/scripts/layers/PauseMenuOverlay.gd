@@ -1,5 +1,7 @@
 extends RefCounted
 
+const CameraAndHudLayerScript := preload("res://scripts/layers/CameraAndHudLayer.gd")
+
 # Civitas 3 — Translucent Dark-Charcoal + Teal/Gold Pause & Settings Menu Overlay ([ESC])
 # Ported & adapted from Civitas 1 PauseGameMenuOverlay for pure natural-world / graphics mode
 # (ZERO gameplay / settlements / save-turn clutter):
@@ -224,7 +226,7 @@ func sync_state(state: Dictionary) -> void:
 	if _slider_exit_zoom:
 		var exit_z := float(state.get("surface_exit_dist", 290.0))
 		_slider_exit_zoom.value = exit_z
-		_lbl_exit_zoom_val.text = "%.0f m" % exit_z
+		_lbl_exit_zoom_val.text = _format_exit_zoom_label(exit_z)
 
 	var vol_pct := float(state.get("audio_volume", 50.0))
 	_slider_volume.value = vol_pct
@@ -264,6 +266,17 @@ func _emit_change(key: String, value: Variant) -> void:
 		return
 	if _on_setting_changed.is_valid():
 		_on_setting_changed.call(key, value)
+
+
+static func _format_exit_zoom_label(raw_val: float) -> String:
+	var clamped := clampf(raw_val, 150.0, 340.0)
+	var default_exit: float = CameraAndHudLayerScript.active_default_exit_up_threshold
+	if default_exit > 340.0:
+		var ratio := clampf(clamped / 290.0, 0.40, 1.0)
+		var pct := int(roundf(ratio * 100.0))
+		var eff_m := int(roundf(default_exit * ratio))
+		return "%d %% (%d m)" % [pct, eff_m]
+	return "%.0f m" % clamped
 
 
 func _init_styles() -> void:
@@ -421,8 +434,8 @@ func _build_settings_view(parent: VBoxContainer) -> void:
 	_slider_min_zoom = mz_res[0]
 	_lbl_min_zoom_val = mz_res[1]
 
-	var ez_res := _add_slider_row(_settings_view, "Schwelle → Planetensystem", 150.0, 1100.0, 15.0, 875.0, func(val: float) -> void:
-		_lbl_exit_zoom_val.text = "%.0f m" % val
+	var ez_res := _add_slider_row(_settings_view, "Schwelle → Planetensystem", 150.0, 340.0, 10.0, 290.0, func(val: float) -> void:
+		_lbl_exit_zoom_val.text = _format_exit_zoom_label(val)
 		_emit_change("surface_exit_dist", val)
 	)
 	_slider_exit_zoom = ez_res[0]
@@ -585,7 +598,7 @@ func _add_slider_row(parent: VBoxContainer, label_text: String, min_v: float, ma
 	slider.value_changed.connect(on_changed)
 
 	var val_lbl := Label.new()
-	val_lbl.custom_minimum_size = Vector2(52.0, 0.0)
+	val_lbl.custom_minimum_size = Vector2(118.0, 0.0)
 	val_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	val_lbl.add_theme_font_size_override("font_size", 15)
 	val_lbl.add_theme_color_override("font_color", Color(0.56, 0.36, 0.10))
