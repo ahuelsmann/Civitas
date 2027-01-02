@@ -289,6 +289,10 @@ var _max_dist: float = 115.0
 var _exit_up_threshold: float = 122.0
 var _exit_up_target_max: float = 128.0
 var _landing_from_system_dist: float = 96.0
+var _default_max_dist: float = 115.0
+var _default_exit_up_threshold: float = 122.0
+var _default_exit_up_target_max: float = 128.0
+var _default_landing_from_system_dist: float = 96.0
 var _pending_exit_up: bool = false
 var _zoom_transition_locked: bool = false
 var _pan_limit_x: float = 36.0
@@ -438,6 +442,11 @@ func _configure_bounds(loader: BlueprintLoader, terrain_mat: ShaderMaterial) -> 
 		_pan_limit_x = 16.0
 		_pan_limit_z = 14.0
 
+	_default_max_dist = _max_dist
+	_default_exit_up_threshold = _exit_up_threshold
+	_default_exit_up_target_max = _exit_up_target_max
+	_default_landing_from_system_dist = _landing_from_system_dist
+
 	if _custom_min_dist_override > 0.0:
 		apply_custom_zoom_bounds(_custom_min_dist_override, _custom_exit_up_override)
 
@@ -447,10 +456,17 @@ func apply_custom_zoom_bounds(min_dist_m: float, exit_up_m: float = -1.0) -> voi
 	_min_dist = _custom_min_dist_override
 	if exit_up_m > 0.0:
 		_custom_exit_up_override = clampf(exit_up_m, maxf(_min_dist + 60.0, 140.0), 340.0)
-		_exit_up_threshold = _custom_exit_up_override
-		_max_dist = _exit_up_threshold - 14.0
-		_exit_up_target_max = _exit_up_threshold + 16.0
-		_landing_from_system_dist = clampf(_exit_up_threshold * 0.78, _min_dist + 25.0, _max_dist - 18.0)
+		if _default_exit_up_threshold > 340.0:
+			var scale_ratio := clampf(_custom_exit_up_override / 290.0, 0.40, 1.0)
+			_exit_up_threshold = _default_exit_up_threshold * scale_ratio
+			_max_dist = _default_max_dist * scale_ratio
+			_exit_up_target_max = _default_exit_up_target_max * scale_ratio
+			_landing_from_system_dist = clampf(_default_landing_from_system_dist * scale_ratio, _min_dist + 25.0, _max_dist - 18.0)
+		else:
+			_exit_up_threshold = _custom_exit_up_override
+			_max_dist = _exit_up_threshold - 14.0
+			_exit_up_target_max = _exit_up_threshold + 16.0
+			_landing_from_system_dist = clampf(_exit_up_threshold * 0.78, _min_dist + 25.0, _max_dist - 18.0)
 	_target_dist = clampf(_target_dist, _min_dist, _max_dist)
 	_current_dist = clampf(_current_dist, _min_dist, _max_dist)
 

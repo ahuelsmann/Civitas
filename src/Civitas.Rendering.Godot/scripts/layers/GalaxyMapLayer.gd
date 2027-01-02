@@ -577,7 +577,10 @@ func _pregenerate_surface_blueprints() -> void:
 			var p_kind := str(p.get("kind", "barrenRock"))
 			var p_rad := float(p.get("radius", 0.72))
 			if bool(p.get("canLand", false)):
-				var preset := str(p.get("surfaceBlueprintId", ""))
+				var raw_preset = p.get("surfaceBlueprintId", null)
+				var preset := "" if raw_preset == null else str(raw_preset).strip_edges()
+				if preset == "<null>":
+					preset = ""
 				if pid == "sol-mercury":
 					preset = "moon"
 				elif pid == "sol-venus":
@@ -604,7 +607,10 @@ func _pregenerate_surface_blueprints() -> void:
 					var m := m_var as Dictionary
 					var mid := str(m.get("id", ""))
 					var m_kind := str(m.get("kind", "barrenRock"))
-					var explicit_mp := str(m.get("surfaceBlueprintId", ""))
+					var raw_mp = m.get("surfaceBlueprintId", null)
+					var explicit_mp := "" if raw_mp == null else str(raw_mp).strip_edges()
+					if explicit_mp == "<null>":
+						explicit_mp = ""
 					var m_preset := explicit_mp if (not explicit_mp.is_empty() and sid == "sol") else _resolve_surface_preset_for_kind(m_kind, sid == "sol", true)
 					surface_blueprints_by_body_id[mid] = {
 						"body_id": mid,

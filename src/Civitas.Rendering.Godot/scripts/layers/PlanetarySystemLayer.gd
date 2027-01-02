@@ -149,33 +149,71 @@ func pick_embedded(screen_pos: Vector2) -> bool:
 	return _pick_planet_at(screen_pos)
 
 
-func find_closest_planet_to_world_global(world_xz: Vector3, landable_only: bool = true) -> Dictionary:
+static func _safe_str_field(d: Dictionary, key: String) -> String:
+	var v = d.get(key, null)
+	if v == null:
+		return ""
+	var s := str(v).strip_edges()
+	return "" if (s.is_empty() or s == "<null>") else s
+
+
+func _find_closest_body_in_space(world_xz: Vector3, use_global: bool, landable_only: bool = true) -> Dictionary:
 	_update_planet_positions()
-	var best_d2 := 1e12
-	var best_data: Dictionary = {}
+	var s_scale := 1.0
+	if use_global and root != null:
+		s_scale = maxf(root.global_transform.basis.get_scale().x, 1e-4)
+
+	var best_planet_d2 := 1e12
+	var best_planet: Dictionary = {}
+	var inside_any_planet_radius := false
+
+	# Pass 1: Evaluate planets first; if cursor lies inside any planet's click radius, planet always wins over overlapping moons!
 	for pe in _planet_entries:
 		var d: Dictionary = pe["data"]
 		if landable_only and not bool(d.get("canLand", false)):
 			continue
-		var gpos := (pe["node"] as Node3D).global_position
-		var dx := gpos.x - world_xz.x
-		var dz := gpos.z - world_xz.z
+		var node: Node3D = pe["node"]
+		var ppos: Vector3 = node.global_position if use_global else node.position
+		var dx := ppos.x - world_xz.x
+		var dz := ppos.z - world_xz.z
 		var d2 := dx * dx + dz * dz
-		if d2 < best_d2:
-			best_d2 = d2
-			best_data = d
-	for me in _moon_entries:
-		var md: Dictionary = (me["data"] as Dictionary).duplicate(true)
-		md["canLand"] = true
-		md["isMoon"] = true
-		var gpos := (me["node"] as Node3D).global_position
-		var dx := gpos.x - world_xz.x
-		var dz := gpos.z - world_xz.z
-		var d2 := dx * dx + dz * dz
-		if d2 < best_d2:
-			best_d2 = d2
-			best_data = md
-	return best_data
+		var p_hit_r := maxf(float(pe.get("visual_radius", 0.5)) * 2.4, 0.72) * s_scale
+		if d2 <= p_hit_r * p_hit_r:
+			inside_any_planet_radius = true
+		if d2 < best_planet_d2:
+			best_planet_d2 = d2
+			best_planet = d
+
+	# Pass 2: A moon wins ONLY when explicitly landable (unless landable_only=false) AND cursor is strictly inside the moon's click radius AND NOT inside any planet's click radius!
+	if not inside_any_planet_radius:
+		var best_moon_d2 := 1e12
+		var best_moon: Dictionary = {}
+		for me in _moon_entries:
+			var raw_md: Dictionary = me["data"]
+			var moon_can_land := bool(raw_md.get("canLand", false))
+			if landable_only and not moon_can_land:
+				continue
+			var gpos := (me["node"] as Node3D).global_position
+			var mpos: Vector3 = gpos if use_global else (root.to_local(gpos) if root else gpos)
+			var dx := mpos.x - world_xz.x
+			var dz := mpos.z - world_xz.z
+			var d2 := dx * dx + dz * dz
+			var m_hit_r := maxf(float(me.get("visual_radius", 0.25)) * 2.4, 0.72) * s_scale
+			if d2 <= m_hit_r * m_hit_r and d2 < best_moon_d2:
+				best_moon_d2 = d2
+				var md: Dictionary = raw_md.duplicate(true)
+				md["canLand"] = moon_can_land
+				md["isMoon"] = true
+				md["surfaceBlueprintId"] = _safe_str_field(raw_md, "surfaceBlueprintId")
+				best_moon = md
+		if not best_moon.is_empty():
+			return best_moon
+
+	return best_planet
+
+
+func find_closest_planet_to_world_global(world_xz: Vector3, landable_only: bool = true) -> Dictionary:
+	return _find_closest_body_in_space(world_xz, true, landable_only)
 
 
 func get_planet_global_pos(planet_id_or_surface_id: String) -> Vector3:
@@ -404,10 +442,10 @@ func select_planet(planet_id: String) -> void:
 		var md: Dictionary = me["data"]
 		if str(md.get("id", "")) == planet_id:
 			var kind := str(md.get("kind", "barrenRock"))
-			var explicit_surf := str(md.get("surfaceBlueprintId", ""))
+			var explicit_surf := _safe_str_field(md, "surfaceBlueprintId")
 			var surf_id := explicit_surf if not explicit_surf.is_empty() else ("kepler" if (kind == "iceWorld" or kind == "exoplanetLush") else ("earth" if (kind == "terrestrialEarth" or kind == "oceanWorld") else "mars"))
 			selected_planet = md.duplicate(true)
-			selected_planet["canLand"] = true
+			selected_planet["canLand"] = bool(md.get("canLand", false))
 			selected_planet["isMoon"] = true
 			selected_planet["surfaceBlueprintId"] = surf_id
 			if _selection_ring:
@@ -456,33 +494,7 @@ func focus_on_planet(planet_id_or_surface_id: String, instant: bool = true) -> v
 
 
 func find_closest_planet_to_world(world_xz: Vector3, landable_only: bool = true) -> Dictionary:
-	_update_planet_positions()
-	var best_d2 := 1e12
-	var best_data: Dictionary = {}
-	for pe in _planet_entries:
-		var d: Dictionary = pe["data"]
-		if landable_only and not bool(d.get("canLand", false)):
-			continue
-		var node: Node3D = pe["node"]
-		var dx := node.position.x - world_xz.x
-		var dz := node.position.z - world_xz.z
-		var d2 := dx * dx + dz * dz
-		if d2 < best_d2:
-			best_d2 = d2
-			best_data = d
-	for me in _moon_entries:
-		var md: Dictionary = (me["data"] as Dictionary).duplicate(true)
-		md["canLand"] = true
-		md["isMoon"] = true
-		var gpos := (me["node"] as Node3D).global_position
-		var lpos := root.to_local(gpos) if root else gpos
-		var dx := lpos.x - world_xz.x
-		var dz := lpos.z - world_xz.z
-		var d2 := dx * dx + dz * dz
-		if d2 < best_d2:
-			best_d2 = d2
-			best_data = md
-	return best_data
+	return _find_closest_body_in_space(world_xz, false, landable_only)
 
 
 func set_orbit_rings_visible(enabled: bool) -> void:
@@ -1054,8 +1066,8 @@ func _pick_planet_at(screen_pos: Vector2) -> bool:
 			best_dist = mproj
 			var md: Dictionary = (me["data"] as Dictionary).duplicate(true)
 			var mkind := str(md.get("kind", "barrenRock"))
-			var explicit_surf := str(md.get("surfaceBlueprintId", ""))
-			md["canLand"] = true
+			var explicit_surf := _safe_str_field(md, "surfaceBlueprintId")
+			md["canLand"] = bool(md.get("canLand", false))
 			md["isMoon"] = true
 			md["surfaceBlueprintId"] = explicit_surf if not explicit_surf.is_empty() else ("kepler" if (mkind == "iceWorld" or mkind == "exoplanetLush") else ("earth" if (mkind == "terrestrialEarth" or mkind == "oceanWorld") else "mars"))
 			best_data = md
