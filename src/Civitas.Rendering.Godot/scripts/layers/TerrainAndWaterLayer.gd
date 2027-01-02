@@ -1,6 +1,7 @@
 extends RefCounted
 
 const BlueprintLoader := preload("res://scripts/layers/BlueprintLoader.gd")
+const ProceduralPlanetTerrainScript := preload("res://scripts/layers/ProceduralPlanetTerrainGenerator.gd")
 
 # Loads the manifest-resolved organic-coastline + multi-river terrain GLB (5x5 or 12x12),
 # builds the 950m opaque-pipeline Forward+ SSR ocean disc, adds foaming alpine waterfall cascades,
@@ -15,16 +16,6 @@ var swamp_water_mmi: MultiMeshInstance3D
 var _tex_cache: Dictionary = {}
 var _swamp_base_mat: StandardMaterial3D
 var _proc_terrain: Dictionary = {}
-static var painted_wheat_shader_enabled: bool = false
-
-
-static func _is_painted_wheat_shader_on() -> bool:
-	if painted_wheat_shader_enabled:
-		return true
-	for arg in OS.get_cmdline_user_args():
-		if arg == "--painted-wheat=on" or arg == "--painted-wheat=shader-only":
-			return true
-	return false
 
 
 func build(parent: Node3D, loader: BlueprintLoader, procedural_terrain: Dictionary = {}) -> bool:
@@ -126,8 +117,7 @@ func _apply_base_terrain_params(loader: BlueprintLoader) -> void:
 		terrain_mat.set_shader_parameter("splat_a", _proc_terrain.get("splat_a"))
 		terrain_mat.set_shader_parameter("splat_b", _proc_terrain.get("splat_b"))
 		terrain_mat.set_shader_parameter("coast_sdf", _proc_terrain.get("coast_sdf"))
-		var is_earth_mega := loader.tiles.size() >= 10000 and (not loader.is_mars()) and (not loader.is_moon()) and (not loader.is_europa()) and (not loader.is_titan())
-		var use_pw := _is_painted_wheat_shader_on() and _proc_terrain.has("wheat_field_mask") and is_earth_mega
+		var use_pw: bool = ProceduralPlanetTerrainScript.is_real_world_earth_loader(loader) and ProceduralPlanetTerrainScript.get_painted_wheat_mode() == "on" and _proc_terrain.get("wheat_field_mask", null) != null
 		terrain_mat.set_shader_parameter("painted_wheat_enabled", 1.0 if use_pw else 0.0)
 		if use_pw:
 			terrain_mat.set_shader_parameter("wheat_field_mask", _proc_terrain.get("wheat_field_mask"))

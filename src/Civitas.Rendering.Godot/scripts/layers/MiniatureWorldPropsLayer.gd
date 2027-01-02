@@ -1,6 +1,7 @@
 extends RefCounted
 
 const BlueprintLoader := preload("res://scripts/layers/BlueprintLoader.gd")
+const ProceduralPlanetTerrainScript := preload("res://scripts/layers/ProceduralPlanetTerrainGenerator.gd")
 
 # GPU MultiMeshInstance3D batching of all Living Miniature Worlds (5x5 = 25 or 12x12 = 144 hexes, 0 human structures!):
 # - Exact AABB height normalization (_glb_norm_scale) for true 1-Hex = 1-Kleine-Welt scale
@@ -92,7 +93,7 @@ var _glb_parts_cache: Dictionary = {}
 var _batches: Dictionary = {}
 var _force_disable_anti_clump: bool = false
 var _force_enable_anti_clump: bool = false
-static var strip_golden_wheat_stalks: bool = false
+var _golden_wheat_stalk_indices: Dictionary = {}
 var _obstacle_cells: Dictionary = {} # Vector2i -> Array[Vector3(x, z, radius)]
 var _spawned_land_animals: Array[Vector3] = [] # Vector3(x, z, radius) for cross-species spawn spacing
 var _wildlife_anim_mats: Array[ShaderMaterial] = []
@@ -1124,29 +1125,35 @@ func _clamp_props_to_local_patch(loader: BlueprintLoader) -> void:
 
 
 func _should_strip_golden_wheat_stalks(loader: BlueprintLoader) -> bool:
-	if loader.tiles.size() < 10000 or loader.is_mars() or loader.is_moon() or loader.is_europa() or loader.is_titan():
+	if not ProceduralPlanetTerrainScript.is_real_world_earth_loader(loader):
 		return false
-	if strip_golden_wheat_stalks:
-		return true
-	for arg in OS.get_cmdline_user_args():
-		if arg == "--painted-wheat=on" or arg == "--painted-wheat=stalks-off":
-			return true
-	return false
+	var mode: String = ProceduralPlanetTerrainScript.get_painted_wheat_mode()
+	return mode == "on" or mode == "stalks-off"
 
 
 func _strip_golden_wheat_stalks_post_scatter(loader: BlueprintLoader) -> void:
-	# Civitas #129 A1 standalone post-scatter filter (zero edits to tile loop, zero RNG drift, leaves res_wheat_sheaf untouched!).
+	# Civitas #129 A1 standalone post-scatter filter: strips ONLY goldenWheat-origin wheat_stalk instances!
+	# Preserves savanna grass (_populate_acacia_savanna), custom archetypes & res_wheat_sheaf 100% bit-identically.
 	if not _should_strip_golden_wheat_stalks(loader):
 		return
-	if not _batches.has("wheat_stalk"):
+	if _golden_wheat_stalk_indices.is_empty() or not _batches.has("wheat_stalk"):
 		return
 	var xforms: Array = _batches["wheat_stalk"].get("transforms", [])
-	for xf in xforms:
-		var t := xf as Transform3D
-		var obs_r := _get_obstacle_radius_for_batch("wheat_stalk", t)
-		if obs_r > 0.01:
-			_unregister_obstacle(t.origin.x, t.origin.z, obs_r)
-	_batches.erase("wheat_stalk")
+	var kept: Array[Transform3D] = []
+	for i in range(xforms.size()):
+		var t := xforms[i] as Transform3D
+		if _golden_wheat_stalk_indices.has(i):
+			var obs_r := _get_obstacle_radius_for_batch("wheat_stalk", t)
+			if obs_r > 0.01:
+				_unregister_obstacle(t.origin.x, t.origin.z, obs_r)
+		else:
+			kept.append(t)
+	if kept.is_empty():
+		_batches.erase("wheat_stalk")
+	else:
+		xforms.clear()
+		for kt in kept:
+			xforms.append(kt)
 
 
 func _snapshot_batch_counts() -> Dictionary:
@@ -1180,6 +1187,7 @@ func _thin_recent_tile_batches(snap: Dictionary, keep_every_n: int, max_keep_per
 
 
 func _populate_all_tiles(loader: BlueprintLoader) -> void:
+	_golden_wheat_stalk_indices.clear()
 	var rng := RandomNumberGenerator.new()
 	rng.seed = loader.seed_value + 11502
 	if loader.is_mars():
@@ -2195,6 +2203,7 @@ func _populate_feathered_wheat(rng: RandomNumberGenerator, loader: BlueprintLoad
 			continue
 		var sc := rng.randf_range(0.46, 0.72) * lerpf(1.12, 0.78, u) * s_wheat
 		_queue_prop("wheat_stalk", "biome-wheat-clump", _make_xform(Vector3(px, py - 0.02, pz), rng.randf_range(0.0, TAU), Vector3(sc * 1.42, sc, sc * 1.42)), {"*": wheat_material})
+		_golden_wheat_stalk_indices[(_batches["wheat_stalk"]["transforms"] as Array).size() - 1] = true
 
 
 func _populate_feathered_meadow(rng: RandomNumberGenerator, loader: BlueprintLoader, cx: float, cz: float, count: int) -> void:

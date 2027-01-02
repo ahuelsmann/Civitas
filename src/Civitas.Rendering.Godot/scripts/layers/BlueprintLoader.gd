@@ -235,6 +235,7 @@ var max_z: float = 38.0
 var _hm_data: PackedFloat32Array = PackedFloat32Array()
 var _local_detail_patch: Dictionary = {}
 var _bypass_local_patch: bool = false
+var _is_real_world_earth: bool = false
 var _coast_sdf_img: Image = null
 
 
@@ -242,6 +243,7 @@ func load_all(blueprint_path: String = BLUEPRINT_PATH) -> bool:
 	clear_asset_failures()
 	_local_detail_patch = {}
 	_bypass_local_patch = false
+	_is_real_world_earth = false
 	var raw_text := FileAccess.get_file_as_string(blueprint_path)
 	if raw_text.is_empty():
 		record_asset_failure("[BlueprintLoader] Failed to read blueprint: %s" % blueprint_path)

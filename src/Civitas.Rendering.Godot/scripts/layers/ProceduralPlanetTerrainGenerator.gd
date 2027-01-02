@@ -668,13 +668,35 @@ static func _ridged(x: float, z: float) -> float:
 # ==============================================================================
 static var _rw_earth_cache: Dictionary = {}
 static var enable_local_detail_patch: bool = true
+static var painted_wheat_mode_override: String = ""
+
+
+static func get_painted_wheat_mode() -> String:
+	var m := painted_wheat_mode_override.strip_edges().to_lower()
+	if m == "on" or m == "stalks-off" or m == "off":
+		return m
+	for arg in OS.get_cmdline_user_args():
+		if arg == "--painted-wheat=on":
+			return "on"
+		if arg == "--painted-wheat=stalks-off":
+			return "stalks-off"
+		if arg == "--painted-wheat=off":
+			return "off"
+	return "off"
+
+
+static func is_real_world_earth_loader(loader: RefCounted) -> bool:
+	return loader != null and bool(loader.get("_is_real_world_earth"))
+
 
 static func generate_real_world_earth(loader: RefCounted) -> Dictionary:
 	if loader == null:
 		return {}
+	loader._is_real_world_earth = true
 	var t0 := Time.get_ticks_msec()
 	const RW_N := 256
-	var cache_key := "%dx%d:%d" % [int(loader.width), int(loader.height), 1 if enable_local_detail_patch else 0]
+	var want_wheat_mask := (get_painted_wheat_mode() == "on")
+	var cache_key := "%dx%d:%d:%d" % [int(loader.width), int(loader.height), 1 if enable_local_detail_patch else 0, 1 if want_wheat_mask else 0]
 	if _rw_earth_cache.has(cache_key):
 		var c: Dictionary = _rw_earth_cache[cache_key]
 		loader.offset_x = float(c["offset_x"])
@@ -1311,7 +1333,11 @@ static func generate_real_world_earth(loader: RefCounted) -> Dictionary:
 	_sync_tile_labels(loader)
 	# Activate local detail patch AFTER tile classification & resource placement so world-wide RNG stays 100% invariant!
 	loader._local_detail_patch = pending_local_patch
-	var wheat_mask_tex := _build_golden_wheat_mask_tex(loader, min_x, max_x, min_z, max_z, 512)
+	var wheat_mask_img: Image = null
+	var wheat_mask_tex: ImageTexture = null
+	if want_wheat_mask:
+		wheat_mask_img = _build_golden_wheat_mask_img(loader, min_x, max_x, min_z, max_z, 1024)
+		wheat_mask_tex = ImageTexture.create_from_image(wheat_mask_img)
 	var river_mesh := _build_real_world_river_ribbons(loader, min_x, span_x, min_z, span_z)
 	var elapsed_ms := Time.get_ticks_msec() - t0
 	print("[Civitas3] Live 3D Real World Earth Map generated in %d ms (%dx%d, 4x2 chunks + 9 3D river ribbons)" % [elapsed_ms, RW_N, RW_N])
@@ -1324,6 +1350,7 @@ static func generate_real_world_earth(loader: RefCounted) -> Dictionary:
 		"coast_sdf": ImageTexture.create_from_image(coast_img_visual),
 		"coast_img_visual": coast_img_visual,
 		"wheat_field_mask": wheat_mask_tex,
+		"wheat_field_mask_img": wheat_mask_img,
 	}
 	var snap_tiles: Array = []
 	snap_tiles.resize(loader.tiles.size())
@@ -1357,13 +1384,14 @@ static func generate_real_world_earth(loader: RefCounted) -> Dictionary:
 	return result
 
 
-static func _build_golden_wheat_mask_tex(loader: RefCounted, min_x: float, max_x: float, min_z: float, max_z: float, mask_n: int = 512) -> ImageTexture:
-	# Civitas #129 A1: Lightweight 1-channel R8 in-memory mask (~256 KB) marking Earth goldenWheat tiles softly (no disk texture!).
+static func _build_golden_wheat_mask_img(loader: RefCounted, min_x: float, max_x: float, min_z: float, max_z: float, mask_n: int = 1024) -> Image:
+	# Civitas #129 A1: 1-channel R8 in-memory mask (1024x1024 = 1.0 MB, built ONLY when mode == "on", zero disk texture!).
+	# Additive overlap smoothly fuses adjacent goldenWheat tiles with zero notches between neighbors.
 	var img := Image.create(mask_n, mask_n, false, Image.FORMAT_R8)
 	img.fill(Color(0.0, 0.0, 0.0, 1.0))
 	var span_x := maxf(max_x - min_x, 1e-4)
 	var span_z := maxf(max_z - min_z, 1e-4)
-	var rad_m := 3.45
+	var rad_m := 3.25
 	var rx := maxi(int(ceilf(rad_m / span_x * float(mask_n))), 1)
 	var rz := maxi(int(ceilf(rad_m / span_z * float(mask_n))), 1)
 	for tile in loader.tiles:
@@ -1388,11 +1416,12 @@ static func _build_golden_wheat_mask_tex(loader: RefCounted, min_x: float, max_x
 				var dist := sqrt(dx * dx + dz * dz)
 				if dist >= rad_m:
 					continue
-				var w := 1.0 - smoothstep(rad_m * 0.48, rad_m, dist)
+				var w := 1.0 - smoothstep(rad_m * 0.42, rad_m, dist)
 				var prev := img.get_pixel(ix, iz).r
-				if w > prev:
-					img.set_pixel(ix, iz, Color(w, 0.0, 0.0, 1.0))
-	return ImageTexture.create_from_image(img)
+				var merged := minf(prev + w, 1.0)
+				if merged > prev:
+					img.set_pixel(ix, iz, Color(merged, 0.0, 0.0, 1.0))
+	return img
 
 
 static func _blob(u: float, v: float, cu: float, cv: float, ru: float, rv: float) -> float:

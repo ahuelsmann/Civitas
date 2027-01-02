@@ -331,30 +331,45 @@ void fragment() {
 	if (painted_wheat_enabled > 0.5 && mars_mix < 0.1 && moon_mix < 0.1 && exoplanet_mix < 0.1) {
 		float raw_wm = texture(wheat_field_mask, bleed_uv).r;
 		if (raw_wm > 0.02) {
-			float edge_n = fbm_soft(wp_xz * 0.48 + vec2(5.1, -2.9));
-			float wm = smoothstep(0.16, 0.68, raw_wm + (edge_n - 0.5) * 0.28) * (1.0 - smoothstep(0.22, 0.48, slope));
-			// Multi-scale domain-warped wind clouds + fine golden stalk grain (NO parallel zebra stripes!)
-			vec2 wind_dir = vec2(0.86, 0.51);
-			vec2 wind_perp = vec2(-0.51, 0.86);
-			vec2 wind_uv = vec2(dot(wp_xz, wind_dir) * 0.18, dot(wp_xz, wind_perp) * 0.44);
-			vec2 w_warp = vec2(
-				fbm_soft(wp_xz * 0.14 + vec2(2.3, -4.1)) - 0.5,
-				fbm_soft(wp_xz * 0.16 + vec2(-3.7, 1.9)) - 0.5
-			) * 1.65;
-			float macro_wave = fbm_soft(wind_uv + w_warp);
-			float mid_swirl = fbm_soft(wind_uv * 2.6 - w_warp * 0.85);
-			float fine_grain = vnoise(wp_xz * 4.8 + w_warp * 1.4) * 0.60 + vnoise(wp_xz * 11.5 - w_warp * 0.7) * 0.40;
-			// Rich sunlit harvest gold -> warm honey ochre -> deep amber-olive trough (not washed-out sand!)
-			vec3 wheat_trough = vec3(0.415, 0.265, 0.042);
-			vec3 wheat_ochre  = vec3(0.755, 0.495, 0.062);
-			vec3 wheat_gold   = vec3(0.955, 0.735, 0.102);
-			float wave_mix = clamp(macro_wave * 0.58 + mid_swirl * 0.42, 0.0, 1.0);
-			vec3 pw_col = mix(wheat_trough, wheat_ochre, smoothstep(0.18, 0.56, wave_mix));
-			pw_col = mix(pw_col, wheat_gold, smoothstep(0.44, 0.84, wave_mix * 0.72 + fine_grain * 0.28));
-			vec3 wheat_season = mix(vec3(1.0), season_grass_tint, 0.34);
-			pw_col *= wheat_season * (0.84 + 0.32 * fine_grain) * paper_tooth;
-			albedo = mix(albedo, pw_col, wm * 0.94);
-			rough  = mix(rough, 0.88, wm * 0.94);
+			// Respect height above water (>= 0.14 m), land mask, river mask & slope so wheat never bleeds into coast or rivers!
+			float land_guard = smoothstep(0.14, 0.34, v_world_pos.y - water_level)
+				* smoothstep(0.35, 0.72, cs.a)
+				* (1.0 - smoothstep(0.04, 0.22, cs.b))
+				* (1.0 - smoothstep(0.22, 0.46, slope));
+			float edge_n = fbm_soft(wp_xz * 0.65 + vec2(5.1, -2.9)) * 0.65 + vnoise(wp_xz * 2.2 - vec2(1.7, 3.3)) * 0.35;
+			float wm = smoothstep(0.24, 0.62, raw_wm + (edge_n - 0.5) * 0.34) * land_guard;
+			if (wm > 0.005) {
+				// Multi-scale domain-warped wind clouds + irregular close-up stalk/ear stipple (ZERO parallel zebra stripes!)
+				vec2 wind_dir = vec2(0.86, 0.51);
+				vec2 wind_perp = vec2(-0.51, 0.86);
+				vec2 wind_uv = vec2(dot(wp_xz, wind_dir) * 0.18, dot(wp_xz, wind_perp) * 0.44);
+				vec2 w_warp = vec2(
+					fbm_soft(wp_xz * 0.14 + vec2(2.3, -4.1)) - 0.5,
+					fbm_soft(wp_xz * 0.16 + vec2(-3.7, 1.9)) - 0.5
+				) * 1.65;
+				float macro_wave = fbm_soft(wind_uv + w_warp);
+				float mid_swirl = fbm_soft(wind_uv * 2.6 - w_warp * 0.85);
+				// Close-up irregular wheat-ear clusters & darker inter-stalk shadow gaps (fades cleanly with distance -> no shimmer)
+				float cam_dist = length(CAMERA_POSITION_WORLD - v_world_pos);
+				float close_w = 1.0 - smoothstep(14.0, 38.0, cam_dist);
+				float stalk_a = vnoise(wp_xz * 6.8 + w_warp * 1.3);
+				float stalk_b = vnoise(wp_xz * 15.5 - w_warp * 0.9 + vec2(3.7, -2.1));
+				float ear_tuft = smoothstep(0.32, 0.78, stalk_a * 0.55 + stalk_b * 0.45);
+				float fine_grain = mix(0.55 + 0.45 * stalk_a, 0.25 + 0.75 * ear_tuft, close_w);
+				// Rich sunlit harvest gold -> warm honey ochre -> deep shadowed straw trough (less washed-out close up!)
+				vec3 wheat_trough = vec3(0.340, 0.215, 0.035);
+				vec3 wheat_ochre  = vec3(0.680, 0.445, 0.055);
+				vec3 wheat_gold   = vec3(0.900, 0.675, 0.095);
+				float wave_mix = clamp(macro_wave * 0.58 + mid_swirl * 0.42, 0.0, 1.0);
+				vec3 pw_col = mix(wheat_trough, wheat_ochre, smoothstep(0.18, 0.56, wave_mix));
+				pw_col = mix(pw_col, wheat_gold, smoothstep(0.42, 0.84, wave_mix * 0.68 + fine_grain * 0.32));
+				// Darken close-up inter-stalk gaps slightly so close view reads as dense golden grain ears instead of flat sand
+				float gap_ao = mix(1.0, 0.74 + 0.36 * ear_tuft, close_w);
+				vec3 wheat_season = mix(vec3(1.0), season_grass_tint, 0.34);
+				pw_col *= wheat_season * gap_ao * paper_tooth;
+				albedo = mix(albedo, pw_col, wm * 0.95);
+				rough  = mix(rough, 0.89, wm * 0.95);
+			}
 		}
 	}
 
