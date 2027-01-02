@@ -1084,25 +1084,39 @@ func _clamp_props_to_local_patch(loader: BlueprintLoader) -> void:
 			for kt in kept:
 				xforms.append(kt)
 
-	# Sync tile biome/height_offset/labels ONLY inside the local patch after scatter so HUD & picking match the new bay coast!
+	# Sync tile metadata ONLY inside the local patch where height actually changed (regular -0.04 ocean threshold & maxf(h, 0.0)!)
 	var b_map: Dictionary = loader.BIOME_LABELS if "BIOME_LABELS" in loader else {}
 	for tile in loader.tiles:
 		var tcx := float(tile.get("cx", 0.0))
 		var tcz := float(tile.get("cz", 0.0))
 		if tcx < pmin_x or tcx > pmax_x or tcz < pmin_z or tcz > pmax_z:
 			continue
+		var old_h := loader.terrain_height_coarse(tcx, tcz)
 		var new_h := loader.terrain_height(tcx, tcz)
-		tile["height_offset"] = new_h
-		var cur_b := str(tile.get("biome", "ocean"))
-		if new_h < 0.04 and cur_b != "ocean":
+		if absf(new_h - old_h) <= 0.005:
+			continue
+		tile["height_offset"] = maxf(new_h, 0.0)
+		var old_ocean := old_h < -0.04
+		var new_ocean := new_h < -0.04
+		if old_ocean == new_ocean:
+			continue
+		if new_ocean:
 			tile["biome"] = "ocean"
+			tile["elevation"] = "l0Ocean"
 			tile["is_forest"] = false
+			tile["resource"] = "none"
+			tile["res_de"] = "Keine"
+			tile["res_en"] = "None"
 			var lbl: Array = b_map.get("ocean", ["Ozean", "Ocean"])
 			tile["name_de"] = str(lbl[0])
 			tile["name_en"] = str(lbl[1])
-		elif new_h >= 0.04 and cur_b == "ocean":
+		else:
 			tile["biome"] = "wildflowerMeadow"
+			tile["elevation"] = "l1Lowland"
 			tile["is_forest"] = false
+			tile["resource"] = "none"
+			tile["res_de"] = "Keine"
+			tile["res_en"] = "None"
 			var lbl2: Array = b_map.get("wildflowerMeadow", ["Blumenwiese", "Wildflower Meadow"])
 			tile["name_de"] = str(lbl2[0])
 			tile["name_en"] = str(lbl2[1])

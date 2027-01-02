@@ -75,14 +75,47 @@ func _init() -> void:
 		quit(1)
 		return
 
-	# 2. Check ALL 23,808 tiles outside Genoa patch have identical biome & resource
+	# 2. Check ALL 23,808 tiles: outside patch 100% identical; inside patch consistent with -0.04 threshold & maxf(h, 0.0)
 	var checked_tiles := 0
+	var inner_unchanged := 0
+	var inner_height_only := 0
+	var inner_crossed := 0
 	for i in range(loader_no.tiles.size()):
 		var t_no: Dictionary = loader_no.tiles[i]
 		var t_yes: Dictionary = loader_yes.tiles[i]
 		var cx := float(t_no["cx"])
 		var cz := float(t_no["cz"])
 		if cx >= pmin_x and cx <= pmax_x and cz >= pmin_z and cz <= pmax_z:
+			var old_h := loader_yes.terrain_height_coarse(cx, cz)
+			var new_h := loader_yes.terrain_height(cx, cz)
+			if absf(new_h - old_h) <= 0.005:
+				if str(t_no["biome"]) != str(t_yes["biome"]) or str(t_no["elevation"]) != str(t_yes["elevation"]) or str(t_no["resource"]) != str(t_yes["resource"]) or absf(float(t_no["height_offset"]) - float(t_yes["height_offset"])) > 1e-5:
+					push_error("[VerifyGenoaBay] Unchanged interior tile modified at q=%d r=%d!" % [int(t_no["q"]), int(t_no["r"])])
+					quit(1)
+					return
+				inner_unchanged += 1
+			else:
+				var exp_ho := maxf(new_h, 0.0)
+				if absf(float(t_yes["height_offset"]) - exp_ho) > 1e-5 or float(t_yes["height_offset"]) < 0.0:
+					push_error("[VerifyGenoaBay] Bad interior height_offset at q=%d r=%d: got=%.4f exp=%.4f" % [int(t_no["q"]), int(t_no["r"]), float(t_yes["height_offset"]), exp_ho])
+					quit(1)
+					return
+				var old_ocean := old_h < -0.04
+				var new_ocean := new_h < -0.04
+				if old_ocean == new_ocean:
+					if str(t_no["biome"]) != str(t_yes["biome"]) or str(t_no["elevation"]) != str(t_yes["elevation"]) or str(t_no["resource"]) != str(t_yes["resource"]):
+						push_error("[VerifyGenoaBay] Interior tile changed biome without crossing -0.04 at q=%d r=%d!" % [int(t_no["q"]), int(t_no["r"])])
+						quit(1)
+						return
+					inner_height_only += 1
+				else:
+					var exp_b := "ocean" if new_ocean else "wildflowerMeadow"
+					var exp_e := "l0Ocean" if new_ocean else "l1Lowland"
+					if str(t_yes["biome"]) != exp_b or str(t_yes["elevation"]) != exp_e or str(t_yes["resource"]) != "none":
+						push_error("[VerifyGenoaBay] Interior coast-crossed tile inconsistent at q=%d r=%d: (%s,%s,%s)" % [int(t_no["q"]), int(t_no["r"]), str(t_yes["biome"]), str(t_yes["elevation"]), str(t_yes["resource"])])
+						quit(1)
+						return
+					inner_crossed += 1
 			continue
 		if str(t_no["biome"]) != str(t_yes["biome"]) or str(t_no["resource"]) != str(t_yes["resource"]):
 			push_error("[VerifyGenoaBay] TILE DRIFT outside patch at q=%d r=%d: (%s,%s) vs (%s,%s)" % [
@@ -146,10 +179,11 @@ func _init() -> void:
 					return
 				unchanged_verified += 1
 			else:
+				var exp_r := clampf(((-ph * 2.6) + 6.0) / 16.0, 0.0, 1.0)
 				var exp_g := clampf(-ph / 4.2, 0.0, 1.0)
 				var exp_a := 1.0 if ph >= 0.0 else 0.0
-				if absf(c_yes.g - exp_g) > 0.01 or absf(c_yes.a - exp_a) > 0.01 or absf(c_yes.b - c_no.b) > 0.005:
-					push_error("[VerifyGenoaBay] Inconsistent coast_img at changed texel (%d,%d): got=%s exp_g=%.3f exp_a=%.1f" % [ix, iz, str(c_yes), exp_g, exp_a])
+				if absf(c_yes.r - exp_r) > 0.01 or absf(c_yes.g - exp_g) > 0.01 or absf(c_yes.a - exp_a) > 0.01 or absf(c_yes.b - c_no.b) > 0.005:
+					push_error("[VerifyGenoaBay] Inconsistent coast_img at changed texel (%d,%d): got=%s exp_r=%.3f exp_g=%.3f exp_a=%.1f" % [ix, iz, str(c_yes), exp_r, exp_g, exp_a])
 					quit(1)
 					return
 				changed_verified += 1
@@ -182,7 +216,7 @@ func _init() -> void:
 				quit(1)
 				return
 
-	print("[VerifyGenoaBay] FULL 192x124 PASS — %d tiles & %d outside-patch transforms exact-equal (==, 0%% world drift), coast_img %d unchanged / %d consistent changed texels, 0.000m tri height, 0 submerged, 0 orphans!" % [
-		checked_tiles, checked_outside, unchanged_verified, changed_verified
+	print("[VerifyGenoaBay] FULL 192x124 PASS — %d outer tiles & %d outside-patch transforms exact-equal (==, 0%% world drift), inner tiles (%d unchanged, %d height-only, %d coast-crossed), coast_img %d unchanged / %d consistent R/G/B/A changed texels, 0.000m tri height, 0 submerged, 0 orphans!" % [
+		checked_tiles, checked_outside, inner_unchanged, inner_height_only, inner_crossed, unchanged_verified, changed_verified
 	])
 	quit(0)
