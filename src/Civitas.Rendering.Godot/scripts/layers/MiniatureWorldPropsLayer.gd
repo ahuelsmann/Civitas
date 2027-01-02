@@ -1084,6 +1084,29 @@ func _clamp_props_to_local_patch(loader: BlueprintLoader) -> void:
 			for kt in kept:
 				xforms.append(kt)
 
+	# Sync tile biome/height_offset/labels ONLY inside the local patch after scatter so HUD & picking match the new bay coast!
+	var b_map: Dictionary = loader.BIOME_LABELS if "BIOME_LABELS" in loader else {}
+	for tile in loader.tiles:
+		var tcx := float(tile.get("cx", 0.0))
+		var tcz := float(tile.get("cz", 0.0))
+		if tcx < pmin_x or tcx > pmax_x or tcz < pmin_z or tcz > pmax_z:
+			continue
+		var new_h := loader.terrain_height(tcx, tcz)
+		tile["height_offset"] = new_h
+		var cur_b := str(tile.get("biome", "ocean"))
+		if new_h < 0.04 and cur_b != "ocean":
+			tile["biome"] = "ocean"
+			tile["is_forest"] = false
+			var lbl: Array = b_map.get("ocean", ["Ozean", "Ocean"])
+			tile["name_de"] = str(lbl[0])
+			tile["name_en"] = str(lbl[1])
+		elif new_h >= 0.04 and cur_b == "ocean":
+			tile["biome"] = "wildflowerMeadow"
+			tile["is_forest"] = false
+			var lbl2: Array = b_map.get("wildflowerMeadow", ["Blumenwiese", "Wildflower Meadow"])
+			tile["name_de"] = str(lbl2[0])
+			tile["name_en"] = str(lbl2[1])
+
 
 func _snapshot_batch_counts() -> Dictionary:
 	var snap: Dictionary = {}

@@ -502,6 +502,8 @@ static func _build_liguria_bay_patch(
 
 	var patch_hm := PackedFloat32Array()
 	patch_hm.resize(fine_nx * fine_nz)
+	var delta_hm := PackedFloat32Array()
+	delta_hm.resize(fine_nx * fine_nz)
 
 	for fz in range(fine_nz):
 		var gz_f := float(pz0) + float(fz) / float(sub)
@@ -547,22 +549,31 @@ static func _build_liguria_bay_patch(
 					h = lerpf(h, 0.14, beach_blend)
 
 			patch_hm[fz * fine_nx + fx] = h
+			delta_hm[fz * fine_nx + fx] = h - base_h
 
-	# Synchronize local coast_img & beach splat from the exact same patch_hm
+	# Synchronize local coast_img (R, G, A consistently) & splats ONLY on texels where height actually changed!
 	for iz in range(pz0 + 1, pz1):
 		var fz := (iz - pz0) * sub
 		for ix in range(px0 + 1, px1):
 			var fx := (ix - px0) * sub
+			var dh := delta_hm[fz * fine_nx + fx]
+			if absf(dh) <= 0.005:
+				continue
 			var ph := patch_hm[fz * fine_nx + fx]
 			var old_c := coast_img.get_pixel(ix, iz)
 			var sdf_norm := clampf(((-ph * 2.6) + 6.0) / 16.0, 0.0, 1.0)
-			var land_a := smoothstep(-0.08, 0.14, ph)
-			coast_img.set_pixel(ix, iz, Color(sdf_norm, old_c.g, old_c.b, land_a))
-			if ph > 0.02 and ph < 0.34:
+			var depth_norm := clampf(-ph / 4.2, 0.0, 1.0)
+			var land_a := 1.0 if ph >= 0.0 else 0.0
+			coast_img.set_pixel(ix, iz, Color(sdf_norm, depth_norm, old_c.b, land_a))
+			if ph > 0.02 and ph < 0.32:
 				splat_a_img.set_pixel(ix, iz, Color(0.55, 0.35, 0.10, 0.0))
 				splat_b_img.set_pixel(ix, iz, Color(0.76, 0.0, 0.24, 0.0))
+			elif ph >= 0.32:
+				# Mediterranean green macchia + coastal rock on sculpted headland crests
+				splat_a_img.set_pixel(ix, iz, Color(0.58, 0.28, 0.14, 0.0))
+				splat_b_img.set_pixel(ix, iz, Color(0.12, 0.0, 0.88, 0.0))
 
-	# Build crisp 4x-density ArrayMesh with exact coarse-matched border normals (zero border seam!)
+	# Build crisp 4x-density ArrayMesh with Delta-Normals: coarse_n + grad(delta_hm) -> ZERO dark patch where delta == 0!
 	var verts := PackedVector3Array()
 	var norms := PackedVector3Array()
 	var uvs := PackedVector2Array()
@@ -591,12 +602,12 @@ static func _build_liguria_bay_patch(
 			if norm_blend <= 0.001:
 				norms[idx] = coarse_n
 			else:
-				var hl := patch_hm[fz * fine_nx + maxi(fx - 1, 0)]
-				var hr := patch_hm[fz * fine_nx + mini(fx + 1, fine_nx - 1)]
-				var hu := patch_hm[maxi(fz - 1, 0) * fine_nx + fx]
-				var hd := patch_hm[mini(fz + 1, fine_nz - 1) * fine_nx + fx]
-				var fine_n := Vector3((hl - hr) / maxf(2.0 * fdx, 0.01), 1.0, (hu - hd) / maxf(2.0 * fdz, 0.01)).normalized()
-				norms[idx] = coarse_n.lerp(fine_n, norm_blend).normalized()
+				var d_l := delta_hm[fz * fine_nx + maxi(fx - 1, 0)]
+				var d_r := delta_hm[fz * fine_nx + mini(fx + 1, fine_nx - 1)]
+				var d_u := delta_hm[maxi(fz - 1, 0) * fine_nx + fx]
+				var d_d := delta_hm[mini(fz + 1, fine_nz - 1) * fine_nx + fx]
+				var delta_grad := Vector3((d_l - d_r) / maxf(2.0 * fdx, 0.01), 0.0, (d_u - d_d) / maxf(2.0 * fdz, 0.01))
+				norms[idx] = (coarse_n + delta_grad * norm_blend).normalized()
 
 	var ii := 0
 	for fz in range(fine_nz - 1):
@@ -656,13 +667,14 @@ static func _ridged(x: float, z: float) -> float:
 # Baustein 2 — Real World Map (Echte Erdkarte 40x40 in Storybook Watercolor 3D!)
 # ==============================================================================
 static var _rw_earth_cache: Dictionary = {}
+static var enable_local_detail_patch: bool = true
 
 static func generate_real_world_earth(loader: RefCounted) -> Dictionary:
 	if loader == null:
 		return {}
 	var t0 := Time.get_ticks_msec()
 	const RW_N := 256
-	var cache_key := "%dx%d" % [int(loader.width), int(loader.height)]
+	var cache_key := "%dx%d:%d" % [int(loader.width), int(loader.height), 1 if enable_local_detail_patch else 0]
 	if _rw_earth_cache.has(cache_key):
 		var c: Dictionary = _rw_earth_cache[cache_key]
 		loader.offset_x = float(c["offset_x"])
@@ -928,17 +940,27 @@ static func generate_real_world_earth(loader: RefCounted) -> Dictionary:
 				hm[row_o + ix] = hm_tmp[row_o + ix]
 
 	# Civitas #129 Genoa Bay-Only: Unified 4x finer local bay/headland/beach patch
-	const LIG_PX0 := 126
-	const LIG_PZ0 := 93
-	const LIG_PX1 := 136
-	const LIG_PZ1 := 104
-	var lig_skip := Rect2i(LIG_PX0, LIG_PZ0, LIG_PX1 - LIG_PX0, LIG_PZ1 - LIG_PZ0)
-	var chunk_meshes := _build_chunked_terrain_meshes(hm, RW_N, min_x, max_x, min_z, max_z, 4, 2, lig_skip)
-	var lig_patch_res := _build_liguria_bay_patch(hm, RW_N, min_x, max_x, min_z, max_z, LIG_PX0, LIG_PZ0, LIG_PX1, LIG_PZ1, coast_img, splat_a_img, splat_b_img, 4)
-	chunk_meshes.append(lig_patch_res["mesh"])
+	# Keep loader._local_detail_patch empty & coarse coast_img untouched during tile classification
+	# so all 23,808 tiles & subsequent RNG scatter outside the patch have 0.000% drift!
+	var coast_img_visual: Image = coast_img
+	var pending_local_patch: Dictionary = {}
+	var chunk_meshes: Array = []
+	if enable_local_detail_patch:
+		const LIG_PX0 := 126
+		const LIG_PZ0 := 93
+		const LIG_PX1 := 136
+		const LIG_PZ1 := 104
+		var lig_skip := Rect2i(LIG_PX0, LIG_PZ0, LIG_PX1 - LIG_PX0, LIG_PZ1 - LIG_PZ0)
+		chunk_meshes = _build_chunked_terrain_meshes(hm, RW_N, min_x, max_x, min_z, max_z, 4, 2, lig_skip)
+		coast_img_visual = coast_img.duplicate()
+		var lig_patch_res := _build_liguria_bay_patch(hm, RW_N, min_x, max_x, min_z, max_z, LIG_PX0, LIG_PZ0, LIG_PX1, LIG_PZ1, coast_img_visual, splat_a_img, splat_b_img, 4)
+		chunk_meshes.append(lig_patch_res["mesh"])
+		pending_local_patch = lig_patch_res["patch"]
+	else:
+		chunk_meshes = _build_chunked_terrain_meshes(hm, RW_N, min_x, max_x, min_z, max_z, 4, 2)
 	loader.grid_n = RW_N
 	loader._hm_data = hm
-	loader._local_detail_patch = lig_patch_res["patch"]
+	loader._local_detail_patch = {}
 	loader._coast_sdf_img = coast_img
 
 	# Synchronize tiles with exact geographic Real-World continents & 25+ rich regional biomes!
@@ -1287,6 +1309,8 @@ static func generate_real_world_earth(loader: RefCounted) -> Dictionary:
 			best_nw["is_forest"] = false
 
 	_sync_tile_labels(loader)
+	# Activate local detail patch AFTER tile classification & resource placement so world-wide RNG stays 100% invariant!
+	loader._local_detail_patch = pending_local_patch
 	var river_mesh := _build_real_world_river_ribbons(loader, min_x, span_x, min_z, span_z)
 	var elapsed_ms := Time.get_ticks_msec() - t0
 	print("[Civitas3] Live 3D Real World Earth Map generated in %d ms (%dx%d, 4x2 chunks + 9 3D river ribbons)" % [elapsed_ms, RW_N, RW_N])
@@ -1296,7 +1320,8 @@ static func generate_real_world_earth(loader: RefCounted) -> Dictionary:
 		"river_mesh": river_mesh,
 		"splat_a": ImageTexture.create_from_image(splat_a_img),
 		"splat_b": ImageTexture.create_from_image(splat_b_img),
-		"coast_sdf": ImageTexture.create_from_image(coast_img),
+		"coast_sdf": ImageTexture.create_from_image(coast_img_visual),
+		"coast_img_visual": coast_img_visual,
 	}
 	var snap_tiles: Array = []
 	snap_tiles.resize(loader.tiles.size())
