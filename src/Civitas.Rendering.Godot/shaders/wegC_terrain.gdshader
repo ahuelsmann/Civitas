@@ -38,6 +38,8 @@ uniform float season_frost_mix : hint_range(0.0, 1.0) = 0.0;
 
 uniform float caustics_intensity : hint_range(0.0, 1.5) = 0.42;
 uniform float exoplanet_mix : hint_range(0.0, 1.0) = 0.0;
+uniform float painted_wheat_enabled : hint_range(0.0, 1.0) = 0.0;
+uniform sampler2D wheat_field_mask : filter_linear, repeat_disable, hint_default_black;
 uniform float mars_mix : hint_range(0.0, 1.0) = 0.0;
 uniform float moon_mix : hint_range(0.0, 1.0) = 0.0;
 uniform float europa_mix : hint_range(0.0, 1.0) = 0.0;
@@ -323,6 +325,37 @@ void fragment() {
 		peb_b = mix(peb_b, vec3(0.560, 0.265, 0.145), mars_mix);
 		albedo += mix(peb_a, peb_b, wash_field) * pigment_wash * w_pebble;
 		rough  += 0.84 * w_pebble;
+	}
+
+	// Civitas #129 A1: Switchable painterly golden-wheat terrain surface (Earth goldenWheat only; 0% effect when OFF or off-Earth!)
+	if (painted_wheat_enabled > 0.5 && mars_mix < 0.1 && moon_mix < 0.1 && exoplanet_mix < 0.1) {
+		float raw_wm = texture(wheat_field_mask, bleed_uv).r;
+		if (raw_wm > 0.02) {
+			float edge_n = fbm_soft(wp_xz * 0.48 + vec2(5.1, -2.9));
+			float wm = smoothstep(0.16, 0.68, raw_wm + (edge_n - 0.5) * 0.28) * (1.0 - smoothstep(0.22, 0.48, slope));
+			// Multi-scale domain-warped wind clouds + fine golden stalk grain (NO parallel zebra stripes!)
+			vec2 wind_dir = vec2(0.86, 0.51);
+			vec2 wind_perp = vec2(-0.51, 0.86);
+			vec2 wind_uv = vec2(dot(wp_xz, wind_dir) * 0.18, dot(wp_xz, wind_perp) * 0.44);
+			vec2 w_warp = vec2(
+				fbm_soft(wp_xz * 0.14 + vec2(2.3, -4.1)) - 0.5,
+				fbm_soft(wp_xz * 0.16 + vec2(-3.7, 1.9)) - 0.5
+			) * 1.65;
+			float macro_wave = fbm_soft(wind_uv + w_warp);
+			float mid_swirl = fbm_soft(wind_uv * 2.6 - w_warp * 0.85);
+			float fine_grain = vnoise(wp_xz * 4.8 + w_warp * 1.4) * 0.60 + vnoise(wp_xz * 11.5 - w_warp * 0.7) * 0.40;
+			// Rich sunlit harvest gold -> warm honey ochre -> deep amber-olive trough (not washed-out sand!)
+			vec3 wheat_trough = vec3(0.415, 0.265, 0.042);
+			vec3 wheat_ochre  = vec3(0.755, 0.495, 0.062);
+			vec3 wheat_gold   = vec3(0.955, 0.735, 0.102);
+			float wave_mix = clamp(macro_wave * 0.58 + mid_swirl * 0.42, 0.0, 1.0);
+			vec3 pw_col = mix(wheat_trough, wheat_ochre, smoothstep(0.18, 0.56, wave_mix));
+			pw_col = mix(pw_col, wheat_gold, smoothstep(0.44, 0.84, wave_mix * 0.72 + fine_grain * 0.28));
+			vec3 wheat_season = mix(vec3(1.0), season_grass_tint, 0.34);
+			pw_col *= wheat_season * (0.84 + 0.32 * fine_grain) * paper_tooth;
+			albedo = mix(albedo, pw_col, wm * 0.94);
+			rough  = mix(rough, 0.88, wm * 0.94);
+		}
 	}
 
 	// Seasonal Winter snow dusting across valleys & lowered alpine snowline (#120)

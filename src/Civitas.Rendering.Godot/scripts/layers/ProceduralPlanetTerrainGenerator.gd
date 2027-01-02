@@ -1311,6 +1311,7 @@ static func generate_real_world_earth(loader: RefCounted) -> Dictionary:
 	_sync_tile_labels(loader)
 	# Activate local detail patch AFTER tile classification & resource placement so world-wide RNG stays 100% invariant!
 	loader._local_detail_patch = pending_local_patch
+	var wheat_mask_tex := _build_golden_wheat_mask_tex(loader, min_x, max_x, min_z, max_z, 512)
 	var river_mesh := _build_real_world_river_ribbons(loader, min_x, span_x, min_z, span_z)
 	var elapsed_ms := Time.get_ticks_msec() - t0
 	print("[Civitas3] Live 3D Real World Earth Map generated in %d ms (%dx%d, 4x2 chunks + 9 3D river ribbons)" % [elapsed_ms, RW_N, RW_N])
@@ -1322,6 +1323,7 @@ static func generate_real_world_earth(loader: RefCounted) -> Dictionary:
 		"splat_b": ImageTexture.create_from_image(splat_b_img),
 		"coast_sdf": ImageTexture.create_from_image(coast_img_visual),
 		"coast_img_visual": coast_img_visual,
+		"wheat_field_mask": wheat_mask_tex,
 	}
 	var snap_tiles: Array = []
 	snap_tiles.resize(loader.tiles.size())
@@ -1353,6 +1355,44 @@ static func generate_real_world_earth(loader: RefCounted) -> Dictionary:
 		"result": result,
 	}
 	return result
+
+
+static func _build_golden_wheat_mask_tex(loader: RefCounted, min_x: float, max_x: float, min_z: float, max_z: float, mask_n: int = 512) -> ImageTexture:
+	# Civitas #129 A1: Lightweight 1-channel R8 in-memory mask (~256 KB) marking Earth goldenWheat tiles softly (no disk texture!).
+	var img := Image.create(mask_n, mask_n, false, Image.FORMAT_R8)
+	img.fill(Color(0.0, 0.0, 0.0, 1.0))
+	var span_x := maxf(max_x - min_x, 1e-4)
+	var span_z := maxf(max_z - min_z, 1e-4)
+	var rad_m := 3.45
+	var rx := maxi(int(ceilf(rad_m / span_x * float(mask_n))), 1)
+	var rz := maxi(int(ceilf(rad_m / span_z * float(mask_n))), 1)
+	for tile in loader.tiles:
+		if str(tile.get("biome", "")) != "goldenWheat":
+			continue
+		var cx := float(tile.get("cx", 0.0))
+		var cz := float(tile.get("cz", 0.0))
+		var pu := (cx - min_x) / span_x
+		var pv := (cz - min_z) / span_z
+		var icx := int(roundf(pu * float(mask_n - 1)))
+		var icz := int(roundf(pv * float(mask_n - 1)))
+		var x0 := maxi(icx - rx, 0)
+		var x1 := mini(icx + rx, mask_n - 1)
+		var z0 := maxi(icz - rz, 0)
+		var z1 := mini(icz + rz, mask_n - 1)
+		for iz in range(z0, z1 + 1):
+			var wz := min_z + (float(iz) / float(mask_n - 1)) * span_z
+			var dz := wz - cz
+			for ix in range(x0, x1 + 1):
+				var wx := min_x + (float(ix) / float(mask_n - 1)) * span_x
+				var dx := wx - cx
+				var dist := sqrt(dx * dx + dz * dz)
+				if dist >= rad_m:
+					continue
+				var w := 1.0 - smoothstep(rad_m * 0.48, rad_m, dist)
+				var prev := img.get_pixel(ix, iz).r
+				if w > prev:
+					img.set_pixel(ix, iz, Color(w, 0.0, 0.0, 1.0))
+	return ImageTexture.create_from_image(img)
 
 
 static func _blob(u: float, v: float, cu: float, cv: float, ru: float, rv: float) -> float:

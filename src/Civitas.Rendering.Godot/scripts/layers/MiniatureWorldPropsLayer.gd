@@ -92,6 +92,7 @@ var _glb_parts_cache: Dictionary = {}
 var _batches: Dictionary = {}
 var _force_disable_anti_clump: bool = false
 var _force_enable_anti_clump: bool = false
+static var strip_golden_wheat_stalks: bool = false
 var _obstacle_cells: Dictionary = {} # Vector2i -> Array[Vector3(x, z, radius)]
 var _spawned_land_animals: Array[Vector3] = [] # Vector3(x, z, radius) for cross-species spawn spacing
 var _wildlife_anim_mats: Array[ShaderMaterial] = []
@@ -1122,6 +1123,32 @@ func _clamp_props_to_local_patch(loader: BlueprintLoader) -> void:
 			tile["name_en"] = str(lbl2[1])
 
 
+func _should_strip_golden_wheat_stalks(loader: BlueprintLoader) -> bool:
+	if loader.tiles.size() < 10000 or loader.is_mars() or loader.is_moon() or loader.is_europa() or loader.is_titan():
+		return false
+	if strip_golden_wheat_stalks:
+		return true
+	for arg in OS.get_cmdline_user_args():
+		if arg == "--painted-wheat=on" or arg == "--painted-wheat=stalks-off":
+			return true
+	return false
+
+
+func _strip_golden_wheat_stalks_post_scatter(loader: BlueprintLoader) -> void:
+	# Civitas #129 A1 standalone post-scatter filter (zero edits to tile loop, zero RNG drift, leaves res_wheat_sheaf untouched!).
+	if not _should_strip_golden_wheat_stalks(loader):
+		return
+	if not _batches.has("wheat_stalk"):
+		return
+	var xforms: Array = _batches["wheat_stalk"].get("transforms", [])
+	for xf in xforms:
+		var t := xf as Transform3D
+		var obs_r := _get_obstacle_radius_for_batch("wheat_stalk", t)
+		if obs_r > 0.01:
+			_unregister_obstacle(t.origin.x, t.origin.z, obs_r)
+	_batches.erase("wheat_stalk")
+
+
 func _snapshot_batch_counts() -> Dictionary:
 	var snap: Dictionary = {}
 	for k in _batches.keys():
@@ -1345,6 +1372,7 @@ func _populate_all_tiles(loader: BlueprintLoader) -> void:
 	if had_local_patch:
 		loader._bypass_local_patch = false
 		_clamp_props_to_local_patch(loader)
+	_strip_golden_wheat_stalks_post_scatter(loader)
 
 
 func _resolve_prop_rule_style(asset_id: String) -> Array:
