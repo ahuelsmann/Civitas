@@ -66,6 +66,13 @@ func _make_synthetic_loader() -> RefCounted:
 
 
 func _init() -> void:
+	# --- 0. Verify default mode without CLI flag is "on" (Civitas #129 preview default) ---
+	ProceduralPlanetTerrainGenerator.painted_wheat_mode_override = ""
+	if ProceduralPlanetTerrainGenerator.get_painted_wheat_mode() != "on":
+		push_error("[VerifyA1Wheat] Default painted_wheat mode without CLI flag must be 'on', got '%s'!" % ProceduralPlanetTerrainGenerator.get_painted_wheat_mode())
+		quit(1)
+		return
+
 	# --- A. Synthetic multi-origin + sunken-clamp regression ---
 	# Tile 0 (x=-40): acaciaSavanna inside local patch that sinks to -0.50m (clamped out by _clamp_props_to_local_patch!)
 	# Tile 1 (x=-20): goldenWheat (must be stripped)

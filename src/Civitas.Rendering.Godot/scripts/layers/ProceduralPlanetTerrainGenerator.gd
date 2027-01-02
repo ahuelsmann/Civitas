@@ -693,7 +693,7 @@ static func get_painted_wheat_mode() -> String:
 			return "stalks-off"
 		if arg == "--painted-wheat=off":
 			return "off"
-	return "off"
+	return "on"
 
 
 static func is_real_world_earth_loader(loader: RefCounted) -> bool:
