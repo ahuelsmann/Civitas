@@ -1,13 +1,15 @@
 extends SceneTree
 
-# Expanded Full-World + Synthetic Verification for Civitas #129 A1 (Lotse #1615/#1618 + Atlas #1614):
-# 1. Tests ALL THREE modes: "off", "stalks-off", "on".
-# 2. Mask check: null in "off" and "stalks-off"; in "on", 1024x1024 FORMAT_R8 with occupied pixels > 0.
-# 3. Synthetic multi-origin test (goldenWheat + acaciaSavanna + custom-archetype wheat_stalk in SAME run):
-#    proves ONLY goldenWheat-origin stalks are stripped; savanna & custom-archetype transforms are 100% == identical!
-# 4. Large non-Earth test (tiles >= 10000, _is_real_world_earth=false) with goldenWheat: proves stalks are NOT stripped!
-# 5. Full 192x124 Earth comparison (off vs on): proves savanna grass kept (>0, ==), all res_wheat_sheaf kept (==),
-#    all non-wheat batches, asset_ids & Transform3Ds exact-equal (==, 0% RNG drift), and 0 orphan obstacles!
+# Expanded Full-World + Synthetic Verification for Civitas #129 A1 Round 3 (Lotse #1623 + Atlas #1621):
+# 1. Synthetic multi-origin + sunken-clamp regression:
+#    - Early sunken tile (clamped out by _clamp_props_to_local_patch) BEFORE later goldenWheat, acaciaSavanna & custom-archetype ("assetId": "biome-wheat-clump").
+#    - Proves pre-clamp stripping prevents index shifts, goldenWheat == 0, savanna >= 1, custom >= 1, exact transforms & obstacles ==!
+# 2. True >= 10,000-tile non-Earth world test (_is_real_world_earth = false): proves stalks are NOT stripped!
+# 3. Full 192x124 Earth across ALL 3 modes ("off", "stalks-off", "on"):
+#    - Mask null in "off" and "stalks-off"; in "on", 1024x1024 FORMAT_R8 with occupied px > 0.
+#    - Mask continuity: edge midpoint of 2 neighboring goldenWheat tiles >= 0.9 AND shared corner of 3 neighboring goldenWheat tiles >= 0.9!
+#    - Direct Earth comparison: on == off minus goldenWheat-origin indices (exact Transform3D ==), stalks-off == on,
+#      all res_wheat_sheaf ==, all non-wheat batches == (0% RNG drift), and 0 orphan obstacles!
 
 const BlueprintLoader := preload("res://scripts/layers/BlueprintLoader.gd")
 const MiniatureWorldPropsLayer := preload("res://scripts/layers/MiniatureWorldPropsLayer.gd")
@@ -26,65 +28,149 @@ func _set_flat_height(loader: RefCounted, h_val: float) -> void:
 	loader._hm_data = hm
 
 
+func _sample_mask_world(mask_img: Image, loader: RefCounted, wx: float, wz: float) -> float:
+	var mw := mask_img.get_width()
+	var mh := mask_img.get_height()
+	var span_x := maxf(loader.max_x - loader.min_x, 1e-4)
+	var span_z := maxf(loader.max_z - loader.min_z, 1e-4)
+	var u := clampf((wx - loader.min_x) / span_x, 0.0, 0.9999)
+	var v := clampf((wz - loader.min_z) / span_z, 0.0, 0.9999)
+	var ix := clampi(int(roundf(u * float(mw - 1))), 0, mw - 1)
+	var iz := clampi(int(roundf(v * float(mh - 1))), 0, mh - 1)
+	return mask_img.get_pixel(ix, iz).r
+
+
+func _make_synthetic_loader() -> RefCounted:
+	var ldr := BlueprintLoader.new()
+	if not ldr.load_all("res://data/showcase_40x40_wegC.json"):
+		return null
+	_set_flat_height(ldr, 0.65)
+	ldr._is_real_world_earth = true
+	var patch_hm := PackedFloat32Array()
+	patch_hm.resize(16)
+	patch_hm.fill(-0.50)
+	ldr._local_detail_patch = {
+		"min_x": -48.0, "max_x": -32.0, "min_z": -8.0, "max_z": 8.0,
+		"nx": 4, "nz": 4, "hm": patch_hm,
+	}
+	var syn_tiles: Array[Dictionary] = [
+		{"q": 0, "r": 1, "cx": -40.0, "cz": 0.0, "biome": "acaciaSavanna", "resource": "none"},
+		{"q": 1, "r": 1, "cx": -20.0, "cz": 0.0, "biome": "goldenWheat", "resource": "none"},
+		{"q": 2, "r": 1, "cx": 0.0, "cz": 0.0, "biome": "acaciaSavanna", "resource": "none"},
+		{"q": 3, "r": 1, "cx": 20.0, "cz": 0.0, "biome": "wildflowerMeadow", "resource": "none", "is_custom_archetype": true, "prop_rules": [{"assetId": "biome-wheat-clump", "count": 4}]},
+	]
+	ldr.tiles.clear()
+	for t in syn_tiles:
+		ldr.tiles.append(t)
+	return ldr
+
+
 func _init() -> void:
-	# --- A. Synthetic multi-origin test: goldenWheat + acaciaSavanna + custom-archetype wheat_stalk ---
-	var syn_loader := BlueprintLoader.new()
-	if not syn_loader.load_all("res://data/showcase_40x40_wegC.json"):
+	# --- A. Synthetic multi-origin + sunken-clamp regression ---
+	# Tile 0 (x=-40): acaciaSavanna inside local patch that sinks to -0.50m (clamped out by _clamp_props_to_local_patch!)
+	# Tile 1 (x=-20): goldenWheat (must be stripped)
+	# Tile 2 (x=0):   acaciaSavanna (must be preserved >= 1)
+	# Tile 3 (x=20):  custom-archetype with production key "assetId": "biome-wheat-clump" (must be preserved >= 1)
+	var syn_loader_off := _make_synthetic_loader()
+	var syn_loader_on := _make_synthetic_loader()
+	if syn_loader_off == null or syn_loader_on == null:
 		push_error("[VerifyA1Wheat] Failed to load blueprint for synthetic test")
 		quit(1)
 		return
-	_set_flat_height(syn_loader, 0.65)
-	syn_loader._is_real_world_earth = true
-	var syn_tiles: Array[Dictionary] = [
-		{"q": 1, "r": 1, "cx": -20.0, "cz": 0.0, "biome": "goldenWheat", "resource": "none"},
-		{"q": 2, "r": 1, "cx": 0.0, "cz": 0.0, "biome": "acaciaSavanna", "resource": "none"},
-		{"q": 3, "r": 1, "cx": 20.0, "cz": 0.0, "biome": "wildflowerMeadow", "resource": "none", "is_custom_archetype": true, "prop_rules": [{"asset": "biome-wheat-clump", "count": 4}]},
-	]
-	syn_loader.tiles.clear()
-	for t in syn_tiles:
-		syn_loader.tiles.append(t)
 
 	ProceduralPlanetTerrainGenerator.painted_wheat_mode_override = "off"
 	var syn_off := MiniatureWorldPropsLayer.new()
-	syn_off._build_materials(syn_loader)
-	syn_off._populate_all_tiles(syn_loader)
+	syn_off._build_materials(syn_loader_off)
+	syn_off._populate_all_tiles(syn_loader_off)
 
 	ProceduralPlanetTerrainGenerator.painted_wheat_mode_override = "on"
 	var syn_on := MiniatureWorldPropsLayer.new()
-	syn_on._build_materials(syn_loader)
-	syn_on._populate_all_tiles(syn_loader)
+	syn_on._build_materials(syn_loader_on)
+	syn_on._populate_all_tiles(syn_loader_on)
 
 	var off_ws: Array = syn_off._batches.get("wheat_stalk", {}).get("transforms", [])
 	var on_ws: Array = syn_on._batches.get("wheat_stalk", {}).get("transforms", [])
-	if off_ws.size() <= on_ws.size() or on_ws.is_empty():
-		push_error("[VerifyA1Wheat] Synthetic multi-origin failed: off=%d on=%d (expected 0 < on < off)" % [off_ws.size(), on_ws.size()])
+
+	var syn_sunken_in_on := 0
+	var syn_gw_in_on := 0
+	var syn_sav_in_on := 0
+	var syn_cust_in_on := 0
+	for xf in on_ws:
+		var tx := (xf as Transform3D).origin.x
+		if tx < -30.0:
+			syn_sunken_in_on += 1
+		elif tx < -10.0:
+			syn_gw_in_on += 1
+		elif tx < 10.0:
+			syn_sav_in_on += 1
+		else:
+			syn_cust_in_on += 1
+	if syn_sunken_in_on != 0 or syn_gw_in_on != 0 or syn_sav_in_on < 1 or syn_cust_in_on < 1:
+		push_error("[VerifyA1Wheat] Synthetic sunken+multi-origin failed: sunken=%d gw=%d sav=%d custom=%d" % [
+			syn_sunken_in_on, syn_gw_in_on, syn_sav_in_on, syn_cust_in_on
+		])
 		quit(1)
 		return
-	# Verify savanna (x ~ 0) and custom-archetype (x ~ 20) wheat_stalk transforms are 100% == preserved, while goldenWheat (x ~ -20) is 0!
-	var exp_non_gw: Array[Transform3D] = []
+
+	# Exact comparison: on_ws == off_ws minus goldenWheat (x in [-30, -10])
+	var exp_syn_on: Array[Transform3D] = []
 	for xf in off_ws:
 		var t := xf as Transform3D
-		if t.origin.x > -10.0:
-			exp_non_gw.append(t)
-	if on_ws.size() != exp_non_gw.size():
-		push_error("[VerifyA1Wheat] Savanna/custom wheat_stalk count mismatch: on=%d vs expected=%d" % [on_ws.size(), exp_non_gw.size()])
+		if t.origin.x < -30.0 or t.origin.x >= -10.0:
+			exp_syn_on.append(t)
+	if on_ws.size() != exp_syn_on.size():
+		push_error("[VerifyA1Wheat] Synthetic exact count mismatch: on=%d vs expected=%d" % [on_ws.size(), exp_syn_on.size()])
 		quit(1)
 		return
-	for i in range(exp_non_gw.size()):
-		if (on_ws[i] as Transform3D) != exp_non_gw[i]:
-			push_error("[VerifyA1Wheat] Savanna/custom wheat_stalk transform[%d] mismatch!" % i)
+	for i in range(exp_syn_on.size()):
+		if (on_ws[i] as Transform3D) != exp_syn_on[i]:
+			push_error("[VerifyA1Wheat] Synthetic sunken+multi-origin transform[%d] mismatch!" % i)
 			quit(1)
 			return
 
-	# --- B. Large non-Earth world test (_is_real_world_earth == false, even with >= 10000 tiles!) ---
-	syn_loader._is_real_world_earth = false
+	# Check zero orphan obstacles in synthetic run too
+	var syn_exp_obs: Dictionary = {}
+	for k in syn_on._batches.keys():
+		var ks := str(k)
+		for xf in syn_on._batches[k]["transforms"]:
+			var t := xf as Transform3D
+			var r := syn_on._get_obstacle_radius_for_batch(ks, t)
+			if r > 0.01:
+				syn_exp_obs[Vector3(t.origin.x, t.origin.z, r)] = true
+	for cell in syn_on._obstacle_cells.values():
+		for entry in (cell as Array[Vector3]):
+			if not syn_exp_obs.has(entry):
+				push_error("[VerifyA1Wheat] Synthetic ORPHAN OBSTACLE: %s" % str(entry))
+				quit(1)
+				return
+
+	# --- B. True >= 10,000-tile non-Earth world test (_is_real_world_earth == false) ---
+	var ne_loader := BlueprintLoader.new()
+	ne_loader.load_all("res://data/showcase_40x40_wegC.json")
+	_set_flat_height(ne_loader, 0.65)
+	ne_loader._is_real_world_earth = false
+	ne_loader.tiles.clear()
+	ne_loader.tiles.append({"q": 1, "r": 1, "cx": -20.0, "cz": 0.0, "biome": "goldenWheat", "resource": "none"})
+	ne_loader.tiles.append({"q": 2, "r": 1, "cx": 0.0, "cz": 0.0, "biome": "acaciaSavanna", "resource": "none"})
+	ne_loader.tiles.append({"q": 3, "r": 1, "cx": 20.0, "cz": 0.0, "biome": "wildflowerMeadow", "resource": "none", "is_custom_archetype": true, "prop_rules": [{"assetId": "biome-wheat-clump", "count": 4}]})
+	for idx in range(9997):
+		ne_loader.tiles.append({"q": 10 + (idx % 200), "r": 10 + int(idx / 200), "cx": -90.0, "cz": -90.0, "biome": "deepOcean", "resource": "none"})
+	if ne_loader.tiles.size() < 10000:
+		push_error("[VerifyA1Wheat] Non-Earth fixture size < 10000!")
+		quit(1)
+		return
+	ProceduralPlanetTerrainGenerator.painted_wheat_mode_override = "off"
+	var ne_off := MiniatureWorldPropsLayer.new()
+	ne_off._build_materials(ne_loader)
+	ne_off._populate_all_tiles(ne_loader)
 	ProceduralPlanetTerrainGenerator.painted_wheat_mode_override = "on"
-	var non_earth_on := MiniatureWorldPropsLayer.new()
-	non_earth_on._build_materials(syn_loader)
-	non_earth_on._populate_all_tiles(syn_loader)
-	var ne_ws: Array = non_earth_on._batches.get("wheat_stalk", {}).get("transforms", [])
-	if ne_ws.size() != off_ws.size():
-		push_error("[VerifyA1Wheat] Non-Earth world had wheat_stalk stripped: %d vs %d!" % [ne_ws.size(), off_ws.size()])
+	var ne_on := MiniatureWorldPropsLayer.new()
+	ne_on._build_materials(ne_loader)
+	ne_on._populate_all_tiles(ne_loader)
+	var ne_off_ws: Array = ne_off._batches.get("wheat_stalk", {}).get("transforms", [])
+	var ne_on_ws: Array = ne_on._batches.get("wheat_stalk", {}).get("transforms", [])
+	if ne_on_ws.size() != ne_off_ws.size() or ne_on_ws.is_empty():
+		push_error("[VerifyA1Wheat] 10,000-tile non-Earth world had wheat_stalk stripped: %d vs %d!" % [ne_on_ws.size(), ne_off_ws.size()])
 		quit(1)
 		return
 
@@ -132,20 +218,86 @@ func _init() -> void:
 		push_error("[VerifyA1Wheat] wheat_field_mask_img has 0 occupied pixels!")
 		quit(1)
 		return
+
+	# Mask continuity check: edge midpoint of 2 neighboring goldenWheat tiles >= 0.9 AND shared corner of 3 goldenWheat tiles >= 0.9!
+	var gw_tiles: Array[Dictionary] = []
+	for t in loader_on.tiles:
+		if str(t.get("biome", "")) == "goldenWheat":
+			gw_tiles.append(t)
+	var hex_r := maxf(float(loader_on.hex_radius), 1.0)
+	var nb_dist_max := hex_r * 1.90
+	var checked_edge := false
+	var checked_corner := false
+	var edge_val := 0.0
+	var corner_val := 0.0
+	for i in range(gw_tiles.size()):
+		if checked_edge and checked_corner:
+			break
+		var a: Dictionary = gw_tiles[i]
+		var ax := float(a.get("cx", 0.0))
+		var az := float(a.get("cz", 0.0))
+		var nbs: Array[Dictionary] = []
+		for j in range(i + 1, gw_tiles.size()):
+			var b: Dictionary = gw_tiles[j]
+			var bx := float(b.get("cx", 0.0))
+			var bz := float(b.get("cz", 0.0))
+			if Vector2(ax - bx, az - bz).length() <= nb_dist_max:
+				nbs.append(b)
+		if not checked_edge and not nbs.is_empty():
+			var b: Dictionary = nbs[0]
+			var mx := (ax + float(b.get("cx", 0.0))) * 0.5
+			var mz := (az + float(b.get("cz", 0.0))) * 0.5
+			edge_val = _sample_mask_world(mask_img, loader_on, mx, mz)
+			checked_edge = true
+		if not checked_corner and nbs.size() >= 2:
+			for ni in range(nbs.size()):
+				for nj in range(ni + 1, nbs.size()):
+					var b: Dictionary = nbs[ni]
+					var c: Dictionary = nbs[nj]
+					var bx := float(b.get("cx", 0.0))
+					var bz := float(b.get("cz", 0.0))
+					var cx_p := float(c.get("cx", 0.0))
+					var cz_p := float(c.get("cz", 0.0))
+					if Vector2(bx - cx_p, bz - cz_p).length() <= nb_dist_max:
+						var tri_x := (ax + bx + cx_p) / 3.0
+						var tri_z := (az + bz + cz_p) / 3.0
+						corner_val = _sample_mask_world(mask_img, loader_on, tri_x, tri_z)
+						checked_corner = true
+						break
+				if checked_corner:
+					break
+	if not checked_edge or edge_val < 0.9 or not checked_corner or corner_val < 0.9:
+		push_error("[VerifyA1Wheat] Mask continuity failed: edge_ok=%s (%.3f) corner_ok=%s (%.3f) — expected >= 0.9!" % [
+			str(checked_edge), edge_val, str(checked_corner), corner_val
+		])
+		quit(1)
+		return
+
 	var props_on := MiniatureWorldPropsLayer.new()
 	props_on._build_materials(loader_on)
 	props_on._populate_all_tiles(loader_on)
 	ProceduralPlanetTerrainGenerator.painted_wheat_mode_override = ""
 
-	# Check wheat_stalk: stripped goldenWheat only, Savanna wheat_stalk STILL > 0 and identical between stalks-off and on!
+	# Direct full-Earth verification: on == off minus goldenWheat-origin indices (NOT just stalks-off vs on!)
 	var earth_off_ws: Array = props_off._batches.get("wheat_stalk", {}).get("transforms", [])
 	var earth_so_ws: Array = props_so._batches.get("wheat_stalk", {}).get("transforms", [])
 	var earth_on_ws: Array = props_on._batches.get("wheat_stalk", {}).get("transforms", [])
-	if earth_on_ws.is_empty() or earth_on_ws.size() >= earth_off_ws.size() or earth_so_ws.size() != earth_on_ws.size():
-		push_error("[VerifyA1Wheat] Earth wheat_stalk counts unexpected: off=%d stalks-off=%d on=%d" % [earth_off_ws.size(), earth_so_ws.size(), earth_on_ws.size()])
+	var gw_idx_off: Dictionary = props_off._golden_wheat_stalk_indices
+	var exp_earth_non_gw: Array[Transform3D] = []
+	for i in range(earth_off_ws.size()):
+		if not gw_idx_off.has(i):
+			exp_earth_non_gw.append(earth_off_ws[i] as Transform3D)
+	if earth_on_ws.is_empty() or earth_on_ws.size() != exp_earth_non_gw.size() or earth_so_ws.size() != earth_on_ws.size():
+		push_error("[VerifyA1Wheat] Earth wheat_stalk mismatch: off=%d exp_non_gw=%d stalks-off=%d on=%d" % [
+			earth_off_ws.size(), exp_earth_non_gw.size(), earth_so_ws.size(), earth_on_ws.size()
+		])
 		quit(1)
 		return
 	for i in range(earth_on_ws.size()):
+		if (earth_on_ws[i] as Transform3D) != exp_earth_non_gw[i]:
+			push_error("[VerifyA1Wheat] Earth on != (off minus goldenWheat) at index %d!" % i)
+			quit(1)
+			return
 		if (earth_so_ws[i] as Transform3D) != (earth_on_ws[i] as Transform3D):
 			push_error("[VerifyA1Wheat] stalks-off vs on savanna wheat_stalk mismatch at %d!" % i)
 			quit(1)
@@ -206,7 +358,7 @@ func _init() -> void:
 				return
 
 	var stripped_gw := earth_off_ws.size() - earth_on_ws.size()
-	print("[VerifyA1Wheat] EXPANDED PASS — modes(off/stalks-off/on), stripped %d goldenWheat stalks, preserved %d savanna/custom stalks (==), non-Earth untouched, %d res_wheat_sheaf (==), %d non-wheat transforms (==, 0%% drift), 1024x1024 R8 mask (%d sampled occupied px), 0 orphans!" % [
-		stripped_gw, earth_on_ws.size(), on_sheaves, checked_non_wheat, occupied
+	print("[VerifyA1Wheat] ROUND 3 PASS — sunken+multi-origin(sav=%d,custom=%d,gw=0), 10000-tile non-Earth untouched, mask continuity(edge=%.2f,corner=%.2f >=0.9, 1024x1024 R8 %d px), Earth on==(off-gw) (%d stripped, %d kept), %d res_wheat_sheaf (==), %d non-wheat (==, 0%% drift), 0 orphans!" % [
+		syn_sav_in_on, syn_cust_in_on, edge_val, corner_val, occupied, stripped_gw, earth_on_ws.size(), on_sheaves, checked_non_wheat
 	])
 	quit(0)

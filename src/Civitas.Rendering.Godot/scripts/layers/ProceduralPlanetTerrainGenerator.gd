@@ -1391,7 +1391,8 @@ static func _build_golden_wheat_mask_img(loader: RefCounted, min_x: float, max_x
 	img.fill(Color(0.0, 0.0, 0.0, 1.0))
 	var span_x := maxf(max_x - min_x, 1e-4)
 	var span_z := maxf(max_z - min_z, 1e-4)
-	var rad_m := 3.25
+	var hex_r := maxf(float(loader.hex_radius), 1.0)
+	var rad_m := hex_r * 1.31
 	var rx := maxi(int(ceilf(rad_m / span_x * float(mask_n))), 1)
 	var rz := maxi(int(ceilf(rad_m / span_z * float(mask_n))), 1)
 	for tile in loader.tiles:
@@ -1416,7 +1417,7 @@ static func _build_golden_wheat_mask_img(loader: RefCounted, min_x: float, max_x
 				var dist := sqrt(dx * dx + dz * dz)
 				if dist >= rad_m:
 					continue
-				var w := 1.0 - smoothstep(rad_m * 0.42, rad_m, dist)
+				var w := 1.0 - smoothstep(rad_m * 0.50, rad_m, dist)
 				var prev := img.get_pixel(ix, iz).r
 				var merged := minf(prev + w, 1.0)
 				if merged > prev:

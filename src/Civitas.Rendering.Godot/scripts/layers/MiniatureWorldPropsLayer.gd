@@ -1377,10 +1377,10 @@ func _populate_all_tiles(loader: BlueprintLoader) -> void:
 
 		_populate_tile_resource(rng, loader, tile)
 
+	_strip_golden_wheat_stalks_post_scatter(loader)
 	if had_local_patch:
 		loader._bypass_local_patch = false
 		_clamp_props_to_local_patch(loader)
-	_strip_golden_wheat_stalks_post_scatter(loader)
 
 
 func _resolve_prop_rule_style(asset_id: String) -> Array:

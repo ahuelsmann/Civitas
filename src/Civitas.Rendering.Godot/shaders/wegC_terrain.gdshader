@@ -349,22 +349,23 @@ void fragment() {
 				) * 1.65;
 				float macro_wave = fbm_soft(wind_uv + w_warp);
 				float mid_swirl = fbm_soft(wind_uv * 2.6 - w_warp * 0.85);
-				// Close-up irregular wheat-ear clusters & darker inter-stalk shadow gaps (fades cleanly with distance -> no shimmer)
+				// Close-up fine wind-stretched golden grain brushstrokes (softer contrast, ZERO camo blobs, ZERO parallel zebra stripes!)
 				float cam_dist = length(CAMERA_POSITION_WORLD - v_world_pos);
-				float close_w = 1.0 - smoothstep(14.0, 38.0, cam_dist);
-				float stalk_a = vnoise(wp_xz * 6.8 + w_warp * 1.3);
-				float stalk_b = vnoise(wp_xz * 15.5 - w_warp * 0.9 + vec2(3.7, -2.1));
-				float ear_tuft = smoothstep(0.32, 0.78, stalk_a * 0.55 + stalk_b * 0.45);
-				float fine_grain = mix(0.55 + 0.45 * stalk_a, 0.25 + 0.75 * ear_tuft, close_w);
-				// Rich sunlit harvest gold -> warm honey ochre -> deep shadowed straw trough (less washed-out close up!)
-				vec3 wheat_trough = vec3(0.340, 0.215, 0.035);
-				vec3 wheat_ochre  = vec3(0.680, 0.445, 0.055);
-				vec3 wheat_gold   = vec3(0.900, 0.675, 0.095);
+				float close_w = 1.0 - smoothstep(14.0, 40.0, cam_dist);
+				vec2 grain_uv = vec2(dot(wp_xz, wind_dir) * 2.4, dot(wp_xz, wind_perp) * 6.4) + w_warp * 1.45;
+				float stroke_fine_a = vnoise(grain_uv * 2.2 + vec2(1.9, -3.1));
+				float stroke_fine_b = vnoise(grain_uv * 4.7 - vec2(4.3, 2.7) + vec2(mid_swirl * 1.8, -macro_wave * 1.4));
+				float ear_glint = smoothstep(0.40, 0.82, stroke_fine_a * 0.48 + stroke_fine_b * 0.52);
+				float fine_grain = mix(0.50 + 0.50 * stroke_fine_a, 0.38 + 0.62 * ear_glint, close_w);
+				// Rich sunlit harvest gold -> warm honey ochre -> soft warm straw shadow (painterly watercolor diorama!)
+				vec3 wheat_trough = vec3(0.440, 0.295, 0.055);
+				vec3 wheat_ochre  = vec3(0.715, 0.495, 0.075);
+				vec3 wheat_gold   = vec3(0.910, 0.705, 0.120);
 				float wave_mix = clamp(macro_wave * 0.58 + mid_swirl * 0.42, 0.0, 1.0);
-				vec3 pw_col = mix(wheat_trough, wheat_ochre, smoothstep(0.18, 0.56, wave_mix));
-				pw_col = mix(pw_col, wheat_gold, smoothstep(0.42, 0.84, wave_mix * 0.68 + fine_grain * 0.32));
-				// Darken close-up inter-stalk gaps slightly so close view reads as dense golden grain ears instead of flat sand
-				float gap_ao = mix(1.0, 0.74 + 0.36 * ear_tuft, close_w);
+				vec3 pw_col = mix(wheat_trough, wheat_ochre, smoothstep(0.16, 0.56, wave_mix));
+				pw_col = mix(pw_col, wheat_gold, smoothstep(0.38, 0.84, wave_mix * 0.72 + fine_grain * 0.28));
+				// Subtle directional grain depth up close (gentle 0.86..1.08 range -> fine windswept ears, no camo spots)
+				float gap_ao = mix(1.0, 0.86 + 0.22 * ear_glint, close_w);
 				vec3 wheat_season = mix(vec3(1.0), season_grass_tint, 0.34);
 				pw_col *= wheat_season * gap_ao * paper_tooth;
 				albedo = mix(albedo, pw_col, wm * 0.95);
