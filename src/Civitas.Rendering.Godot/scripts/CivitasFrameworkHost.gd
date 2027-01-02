@@ -183,7 +183,7 @@ func _ready() -> void:
 		startup_proc_terrain = ProceduralPlanetTerrainScript.generate_mars_calm(_loader)
 	elif _active_planet == "moon" or _active_planet == "europa" or _active_planet == "titan":
 		_active_exo_profile = {}
-		var rocky_id := _active_planet_body_id if not _active_planet_body_id.is_empty() else _active_planet
+		var rocky_id := _surface_body_identity(_active_planet, _active_planet_body_id)
 		startup_proc_terrain = ProceduralPlanetTerrainScript.generate_unique_moon_or_rocky(_loader, rocky_id, _active_planet)
 	elif _active_planet == "kepler":
 		var exo_id := _active_planet_body_id if not _active_planet_body_id.is_empty() else "kepler-442b"
@@ -202,6 +202,8 @@ func _ready() -> void:
 	if not terrain_ok or not props_ok or _loader.has_asset_failures():
 		_fail_hard_asset_gate("Hard asset failure(s) while building surface '%s'." % _blueprint_path, _loader.asset_failures)
 		return
+
+	_last_loaded_body_id = _surface_body_identity(_active_planet, _active_planet_body_id)
 
 	_cam_hud = CameraAndHudLayerScript.new()
 	_cam_hud.build(_surface_root, _loader, _terrain_water.terrain_mat, true)
@@ -679,6 +681,18 @@ func _resolve_blueprint_path_for_world(preset_key: String, map_size: int) -> Str
 	return DEFAULT_BLUEPRINT_EARTH
 
 
+func _surface_body_identity(planet_key: String, body_id: String) -> String:
+	if not body_id.is_empty():
+		return body_id
+	match planet_key:
+		"earth", "realworld":
+			return "sol-earth"
+		"mars", "moon", "europa", "titan":
+			return "sol-" + planet_key
+		_:
+			return body_id
+
+
 func _reload_surface_blueprint_atomic(planet_key: String, style_key: String, explicit_bp_path: String = "") -> bool:
 	var target_bp := explicit_bp_path
 	if target_bp.is_empty():
@@ -710,7 +724,8 @@ func _reload_surface_blueprint_atomic(planet_key: String, style_key: String, exp
 		var hw_max_w: int = int(_galaxy_layer.hardware_profile.get("max_exoplanet_map_size", 72)) if _galaxy_layer else 72
 		next_exo_profile["map_width"] = 36 if _active_planet_is_moon else hw_max_w
 
-	var same_body_identity: bool = (planet_key == _active_planet) and (_active_planet_body_id == _last_loaded_body_id)
+	var next_body_id := _surface_body_identity(planet_key, _active_planet_body_id)
+	var same_body_identity := planet_key == _active_planet and next_body_id == _last_loaded_body_id
 	var same_exo_identity: bool = (planet_key != "kepler") or (str(next_exo_profile.get("body_id", "")) == str(_active_exo_profile.get("body_id", "")))
 	if target_bp == _blueprint_path and same_body_identity and same_exo_identity:
 		_active_planet = planet_key
@@ -730,7 +745,7 @@ func _reload_surface_blueprint_atomic(planet_key: String, style_key: String, exp
 	elif planet_key == "mars":
 		staged_proc_terrain = ProceduralPlanetTerrainScript.generate_mars_calm(staged_loader)
 	elif planet_key == "moon" or planet_key == "europa" or planet_key == "titan":
-		var rocky_id := _active_planet_body_id if not _active_planet_body_id.is_empty() else planet_key
+		var rocky_id := next_body_id
 		staged_proc_terrain = ProceduralPlanetTerrainScript.generate_unique_moon_or_rocky(staged_loader, rocky_id, planet_key)
 	elif planet_key == "kepler" and not next_exo_profile.is_empty():
 		staged_proc_terrain = ProceduralPlanetTerrainScript.generate_for_loader(staged_loader, next_exo_profile)
@@ -777,7 +792,7 @@ func _reload_surface_blueprint_atomic(planet_key: String, style_key: String, exp
 	_props = staged_props
 	_blueprint_path = target_bp
 	_active_planet = planet_key
-	_last_loaded_body_id = _active_planet_body_id
+	_last_loaded_body_id = next_body_id
 	_active_exo_profile = next_exo_profile
 
 	if _cam_hud:
