@@ -234,6 +234,7 @@ var min_z: float = -38.0
 var max_z: float = 38.0
 var _hm_data: PackedFloat32Array = PackedFloat32Array()
 var _local_detail_patch: Dictionary = {}
+var _local_detail_patches: Array[Dictionary] = []
 var _bypass_local_patch: bool = false
 var _is_real_world_earth: bool = false
 var _coast_sdf_img: Image = null
@@ -241,7 +242,7 @@ var _coast_sdf_img: Image = null
 
 func load_all(blueprint_path: String = BLUEPRINT_PATH) -> bool:
 	clear_asset_failures()
-	_local_detail_patch = {}
+	clear_local_detail_patches()
 	_bypass_local_patch = false
 	_is_real_world_earth = false
 	var raw_text := FileAccess.get_file_as_string(blueprint_path)
@@ -770,34 +771,60 @@ func terrain_height_coarse(gx: float, gz: float) -> float:
 	return lerpf(lerpf(h00, h10, tx), lerpf(h01, h11, tx), tz)
 
 
+func clear_local_detail_patches() -> void:
+	_local_detail_patches.clear()
+	_local_detail_patch = {}
+
+
+func set_local_detail_patches(patches: Array) -> void:
+	_local_detail_patches.clear()
+	for p in patches:
+		if p is Dictionary and not (p as Dictionary).is_empty():
+			_local_detail_patches.append(p as Dictionary)
+	_local_detail_patch = _local_detail_patches[0] if not _local_detail_patches.is_empty() else {}
+
+
+func get_local_detail_patches() -> Array[Dictionary]:
+	if not _local_detail_patches.is_empty():
+		return _local_detail_patches
+	if not _local_detail_patch.is_empty():
+		return [_local_detail_patch]
+	return []
+
+
+func has_local_detail_patches() -> bool:
+	return not _local_detail_patches.is_empty() or not _local_detail_patch.is_empty()
+
+
 func terrain_height(gx: float, gz: float) -> float:
-	if not _bypass_local_patch and not _local_detail_patch.is_empty():
-		var pmin_x: float = float(_local_detail_patch["min_x"])
-		var pmax_x: float = float(_local_detail_patch["max_x"])
-		var pmin_z: float = float(_local_detail_patch["min_z"])
-		var pmax_z: float = float(_local_detail_patch["max_z"])
-		if gx >= pmin_x and gx <= pmax_x and gz >= pmin_z and gz <= pmax_z:
-			var pnx: int = int(_local_detail_patch["nx"])
-			var pnz: int = int(_local_detail_patch["nz"])
-			var phm: PackedFloat32Array = _local_detail_patch["hm"]
-			var pu := clampf((gx - pmin_x) / maxf(pmax_x - pmin_x, 1e-5), 0.0, 1.0)
-			var pv := clampf((gz - pmin_z) / maxf(pmax_z - pmin_z, 1e-5), 0.0, 1.0)
-			var pfx := pu * float(pnx - 1)
-			var pfz := pv * float(pnz - 1)
-			var px0 := int(floorf(pfx))
-			var pz0 := int(floorf(pfz))
-			var px1 := mini(px0 + 1, pnx - 1)
-			var pz1 := mini(pz0 + 1, pnz - 1)
-			var ptx := pfx - float(px0)
-			var ptz := pfz - float(pz0)
-			var ph00 := phm[pz0 * pnx + px0]
-			var ph10 := phm[pz0 * pnx + px1]
-			var ph01 := phm[pz1 * pnx + px0]
-			var ph11 := phm[pz1 * pnx + px1]
-			# Exact barycentric triangle height matching mesh diagonals (a-b-c / b-d-c) -> 0.000 m mesh delta!
-			if ptx + ptz <= 1.0:
-				return ph00 + ptx * (ph10 - ph00) + ptz * (ph01 - ph00)
-			return ph11 + (1.0 - ptx) * (ph01 - ph11) + (1.0 - ptz) * (ph10 - ph11)
+	if not _bypass_local_patch and has_local_detail_patches():
+		for patch in get_local_detail_patches():
+			var pmin_x: float = float(patch["min_x"])
+			var pmax_x: float = float(patch["max_x"])
+			var pmin_z: float = float(patch["min_z"])
+			var pmax_z: float = float(patch["max_z"])
+			if gx >= pmin_x and gx <= pmax_x and gz >= pmin_z and gz <= pmax_z:
+				var pnx: int = int(patch["nx"])
+				var pnz: int = int(patch["nz"])
+				var phm: PackedFloat32Array = patch["hm"]
+				var pu := clampf((gx - pmin_x) / maxf(pmax_x - pmin_x, 1e-5), 0.0, 1.0)
+				var pv := clampf((gz - pmin_z) / maxf(pmax_z - pmin_z, 1e-5), 0.0, 1.0)
+				var pfx := pu * float(pnx - 1)
+				var pfz := pv * float(pnz - 1)
+				var px0 := int(floorf(pfx))
+				var pz0 := int(floorf(pfz))
+				var px1 := mini(px0 + 1, pnx - 1)
+				var pz1 := mini(pz0 + 1, pnz - 1)
+				var ptx := pfx - float(px0)
+				var ptz := pfz - float(pz0)
+				var ph00 := phm[pz0 * pnx + px0]
+				var ph10 := phm[pz0 * pnx + px1]
+				var ph01 := phm[pz1 * pnx + px0]
+				var ph11 := phm[pz1 * pnx + px1]
+				# Exact barycentric triangle height matching mesh diagonals (a-b-c / b-d-c) -> 0.000 m mesh delta!
+				if ptx + ptz <= 1.0:
+					return ph00 + ptx * (ph10 - ph00) + ptz * (ph01 - ph00)
+				return ph11 + (1.0 - ptx) * (ph01 - ph11) + (1.0 - ptz) * (ph10 - ph11)
 	return terrain_height_coarse(gx, gz)
 
 

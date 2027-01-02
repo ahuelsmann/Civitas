@@ -376,7 +376,7 @@ static func _build_terrain_mesh(hm: PackedFloat32Array, n: int, min_x: float, ma
 	return mesh
 
 
-static func _build_chunked_terrain_meshes(hm: PackedFloat32Array, n: int, min_x: float, max_x: float, min_z: float, max_z: float, chunks_x: int = 4, chunks_z: int = 2, skip_rect: Rect2i = Rect2i()) -> Array:
+static func _build_chunked_terrain_meshes(hm: PackedFloat32Array, n: int, min_x: float, max_x: float, min_z: float, max_z: float, chunks_x: int = 4, chunks_z: int = 2, skip_rects: Array = []) -> Array:
 	var dx := (max_x - min_x) / float(n - 1)
 	var dz := (max_z - min_z) / float(n - 1)
 	var inv_n := 1.0 / float(n - 1)
@@ -420,13 +420,24 @@ static func _build_chunked_terrain_meshes(hm: PackedFloat32Array, n: int, min_x:
 					norms[lidx] = Vector3(hl - hr, 2.0 * dx, hu - hd).normalized()
 
 			var ii := 0
-			var has_skip := skip_rect.size.x > 0 and skip_rect.size.y > 0
+			var active_skips: Array[Rect2i] = []
+			for sr in skip_rects:
+				if sr is Rect2i and (sr as Rect2i).size.x > 0 and (sr as Rect2i).size.y > 0:
+					active_skips.append(sr as Rect2i)
+			var has_skip := not active_skips.is_empty()
 			for lz in range(nz - 1):
 				var gz_cell := z0 + lz
 				for lx in range(nx - 1):
 					var gx_cell := x0 + lx
-					if has_skip and skip_rect.has_point(Vector2i(gx_cell, gz_cell)):
-						continue
+					if has_skip:
+						var cell_pt := Vector2i(gx_cell, gz_cell)
+						var skipped := false
+						for sr in active_skips:
+							if sr.has_point(cell_pt):
+								skipped = true
+								break
+						if skipped:
+							continue
 					var a := lz * nx + lx
 					var b := a + 1
 					var c := a + nx
@@ -707,7 +718,7 @@ static func generate_real_world_earth(loader: RefCounted) -> Dictionary:
 		loader.max_z = float(c["max_z"])
 		loader.grid_n = int(c["grid_n"])
 		loader._hm_data = c["hm"]
-		loader._local_detail_patch = c.get("local_detail_patch", {})
+		loader.set_local_detail_patches(c.get("local_detail_patches", []))
 		loader._coast_sdf_img = c["coast_img"]
 		var cached_tiles: Array = c["tiles"]
 		if cached_tiles.size() == loader.tiles.size():
@@ -961,11 +972,12 @@ static func generate_real_world_earth(loader: RefCounted) -> Dictionary:
 			for ix in range(1, RW_N - 1):
 				hm[row_o + ix] = hm_tmp[row_o + ix]
 
-	# Civitas #129 Genoa Bay-Only: Unified 4x finer local bay/headland/beach patch
-	# Keep loader._local_detail_patch empty & coarse coast_img untouched during tile classification
-	# so all 23,808 tiles & subsequent RNG scatter outside the patch have 0.000% drift!
+	# Civitas #129 B0: Patch-list infrastructure (currently Genoa Bay-Only, 100% behavior-identical!)
+	# Keep loader local patches empty & coarse coast_img untouched during tile classification
+	# so all 23,808 tiles & subsequent RNG scatter outside patches have 0.000% drift!
 	var coast_img_visual: Image = coast_img
-	var pending_local_patch: Dictionary = {}
+	var pending_local_patches: Array[Dictionary] = []
+	var skip_rects: Array[Rect2i] = []
 	var chunk_meshes: Array = []
 	if enable_local_detail_patch:
 		const LIG_PX0 := 126
@@ -973,16 +985,17 @@ static func generate_real_world_earth(loader: RefCounted) -> Dictionary:
 		const LIG_PX1 := 136
 		const LIG_PZ1 := 104
 		var lig_skip := Rect2i(LIG_PX0, LIG_PZ0, LIG_PX1 - LIG_PX0, LIG_PZ1 - LIG_PZ0)
-		chunk_meshes = _build_chunked_terrain_meshes(hm, RW_N, min_x, max_x, min_z, max_z, 4, 2, lig_skip)
+		skip_rects.append(lig_skip)
+		chunk_meshes = _build_chunked_terrain_meshes(hm, RW_N, min_x, max_x, min_z, max_z, 4, 2, skip_rects)
 		coast_img_visual = coast_img.duplicate()
 		var lig_patch_res := _build_liguria_bay_patch(hm, RW_N, min_x, max_x, min_z, max_z, LIG_PX0, LIG_PZ0, LIG_PX1, LIG_PZ1, coast_img_visual, splat_a_img, splat_b_img, 4)
 		chunk_meshes.append(lig_patch_res["mesh"])
-		pending_local_patch = lig_patch_res["patch"]
+		pending_local_patches.append(lig_patch_res["patch"])
 	else:
 		chunk_meshes = _build_chunked_terrain_meshes(hm, RW_N, min_x, max_x, min_z, max_z, 4, 2)
 	loader.grid_n = RW_N
 	loader._hm_data = hm
-	loader._local_detail_patch = {}
+	loader.clear_local_detail_patches()
 	loader._coast_sdf_img = coast_img
 
 	# Synchronize tiles with exact geographic Real-World continents & 25+ rich regional biomes!
@@ -1331,8 +1344,8 @@ static func generate_real_world_earth(loader: RefCounted) -> Dictionary:
 			best_nw["is_forest"] = false
 
 	_sync_tile_labels(loader)
-	# Activate local detail patch AFTER tile classification & resource placement so world-wide RNG stays 100% invariant!
-	loader._local_detail_patch = pending_local_patch
+	# Activate local detail patches AFTER tile classification & resource placement so world-wide RNG stays 100% invariant!
+	loader.set_local_detail_patches(pending_local_patches)
 	var wheat_mask_img: Image = null
 	var wheat_mask_tex: ImageTexture = null
 	if want_wheat_mask:
@@ -1376,7 +1389,7 @@ static func generate_real_world_earth(loader: RefCounted) -> Dictionary:
 		"max_z": loader.max_z,
 		"grid_n": RW_N,
 		"hm": hm,
-		"local_detail_patch": loader._local_detail_patch,
+		"local_detail_patches": loader.get_local_detail_patches().duplicate(),
 		"coast_img": coast_img,
 		"tiles": snap_tiles,
 		"result": result,

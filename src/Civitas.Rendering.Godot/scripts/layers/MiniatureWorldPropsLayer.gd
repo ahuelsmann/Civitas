@@ -1051,77 +1051,79 @@ func _make_xform(pos: Vector3, yaw: float, scale_v: Vector3, tilt_x: float = 0.0
 
 
 func _clamp_props_to_local_patch(loader: BlueprintLoader) -> void:
-	# Deterministic post-scatter height/water clamp inside _local_detail_patch (draws ZERO RNG -> 0% drift outside patch!).
-	if loader._local_detail_patch.is_empty():
+	# Deterministic post-scatter height/water clamp across all active local detail patches (draws ZERO RNG -> 0% drift outside patches!).
+	var patches: Array[Dictionary] = loader.get_local_detail_patches()
+	if patches.is_empty():
 		return
-	var pmin_x: float = float(loader._local_detail_patch["min_x"])
-	var pmax_x: float = float(loader._local_detail_patch["max_x"])
-	var pmin_z: float = float(loader._local_detail_patch["min_z"])
-	var pmax_z: float = float(loader._local_detail_patch["max_z"])
-	for k in _batches.keys():
-		if k.begins_with("alpine_massif") or k.begins_with("coral_") or k.begins_with("sea_ice") or k.begins_with("iceberg") or k == "res_pearl_oysters" or k == "res_coral_fish":
-			continue
-		var xforms: Array = _batches[k]["transforms"]
-		var kept: Array[Transform3D] = []
-		var modified := false
-		for xf in xforms:
-			var t := xf as Transform3D
-			var px := t.origin.x
-			var pz := t.origin.z
-			if px >= pmin_x and px <= pmax_x and pz >= pmin_z and pz <= pmax_z:
-				var old_h := loader.terrain_height_coarse(px, pz)
-				var new_h := loader.terrain_height(px, pz)
-				if new_h < 0.08:
-					var obs_r := _get_obstacle_radius_for_batch(k, t)
-					if obs_r > 0.01:
-						_unregister_obstacle(px, pz, obs_r)
-					modified = true
-					continue
-				if absf(new_h - old_h) > 1e-5:
-					t.origin.y += (new_h - old_h)
-					modified = true
-			kept.append(t)
-		if modified:
-			xforms.clear()
-			for kt in kept:
-				xforms.append(kt)
+	for patch in patches:
+		var pmin_x: float = float(patch["min_x"])
+		var pmax_x: float = float(patch["max_x"])
+		var pmin_z: float = float(patch["min_z"])
+		var pmax_z: float = float(patch["max_z"])
+		for k in _batches.keys():
+			if k.begins_with("alpine_massif") or k.begins_with("coral_") or k.begins_with("sea_ice") or k.begins_with("iceberg") or k == "res_pearl_oysters" or k == "res_coral_fish":
+				continue
+			var xforms: Array = _batches[k]["transforms"]
+			var kept: Array[Transform3D] = []
+			var modified := false
+			for xf in xforms:
+				var t := xf as Transform3D
+				var px := t.origin.x
+				var pz := t.origin.z
+				if px >= pmin_x and px <= pmax_x and pz >= pmin_z and pz <= pmax_z:
+					var old_h := loader.terrain_height_coarse(px, pz)
+					var new_h := loader.terrain_height(px, pz)
+					if new_h < 0.08:
+						var obs_r := _get_obstacle_radius_for_batch(k, t)
+						if obs_r > 0.01:
+							_unregister_obstacle(px, pz, obs_r)
+						modified = true
+						continue
+					if absf(new_h - old_h) > 1e-5:
+						t.origin.y += (new_h - old_h)
+						modified = true
+				kept.append(t)
+			if modified:
+				xforms.clear()
+				for kt in kept:
+					xforms.append(kt)
 
-	# Sync tile metadata ONLY inside the local patch where height actually changed (regular -0.04 ocean threshold & maxf(h, 0.0)!)
-	var b_map: Dictionary = loader.BIOME_LABELS if "BIOME_LABELS" in loader else {}
-	for tile in loader.tiles:
-		var tcx := float(tile.get("cx", 0.0))
-		var tcz := float(tile.get("cz", 0.0))
-		if tcx < pmin_x or tcx > pmax_x or tcz < pmin_z or tcz > pmax_z:
-			continue
-		var old_h := loader.terrain_height_coarse(tcx, tcz)
-		var new_h := loader.terrain_height(tcx, tcz)
-		if absf(new_h - old_h) <= 0.005:
-			continue
-		tile["height_offset"] = maxf(new_h, 0.0)
-		var old_ocean := old_h < -0.04
-		var new_ocean := new_h < -0.04
-		if old_ocean == new_ocean:
-			continue
-		if new_ocean:
-			tile["biome"] = "ocean"
-			tile["elevation"] = "l0Ocean"
-			tile["is_forest"] = false
-			tile["resource"] = "none"
-			tile["res_de"] = "Keine"
-			tile["res_en"] = "None"
-			var lbl: Array = b_map.get("ocean", ["Ozean", "Ocean"])
-			tile["name_de"] = str(lbl[0])
-			tile["name_en"] = str(lbl[1])
-		else:
-			tile["biome"] = "wildflowerMeadow"
-			tile["elevation"] = "l1Lowland"
-			tile["is_forest"] = false
-			tile["resource"] = "none"
-			tile["res_de"] = "Keine"
-			tile["res_en"] = "None"
-			var lbl2: Array = b_map.get("wildflowerMeadow", ["Blumenwiese", "Wildflower Meadow"])
-			tile["name_de"] = str(lbl2[0])
-			tile["name_en"] = str(lbl2[1])
+		# Sync tile metadata ONLY inside this local patch where height actually changed (regular -0.04 ocean threshold & maxf(h, 0.0)!)
+		var b_map: Dictionary = loader.BIOME_LABELS if "BIOME_LABELS" in loader else {}
+		for tile in loader.tiles:
+			var tcx := float(tile.get("cx", 0.0))
+			var tcz := float(tile.get("cz", 0.0))
+			if tcx < pmin_x or tcx > pmax_x or tcz < pmin_z or tcz > pmax_z:
+				continue
+			var old_h := loader.terrain_height_coarse(tcx, tcz)
+			var new_h := loader.terrain_height(tcx, tcz)
+			if absf(new_h - old_h) <= 0.005:
+				continue
+			tile["height_offset"] = maxf(new_h, 0.0)
+			var old_ocean := old_h < -0.04
+			var new_ocean := new_h < -0.04
+			if old_ocean == new_ocean:
+				continue
+			if new_ocean:
+				tile["biome"] = "ocean"
+				tile["elevation"] = "l0Ocean"
+				tile["is_forest"] = false
+				tile["resource"] = "none"
+				tile["res_de"] = "Keine"
+				tile["res_en"] = "None"
+				var lbl: Array = b_map.get("ocean", ["Ozean", "Ocean"])
+				tile["name_de"] = str(lbl[0])
+				tile["name_en"] = str(lbl[1])
+			else:
+				tile["biome"] = "wildflowerMeadow"
+				tile["elevation"] = "l1Lowland"
+				tile["is_forest"] = false
+				tile["resource"] = "none"
+				tile["res_de"] = "Keine"
+				tile["res_en"] = "None"
+				var lbl2: Array = b_map.get("wildflowerMeadow", ["Blumenwiese", "Wildflower Meadow"])
+				tile["name_de"] = str(lbl2[0])
+				tile["name_en"] = str(lbl2[1])
 
 
 func _should_strip_golden_wheat_stalks(loader: BlueprintLoader) -> bool:
@@ -1201,7 +1203,7 @@ func _populate_all_tiles(loader: BlueprintLoader) -> void:
 			_populate_tile_resource(rng, loader, tile, false)
 		return
 	# Bypass local detail patch during scatter so RNG consumption & transforms outside patch stay 100% bit-identical!
-	var had_local_patch := not loader._local_detail_patch.is_empty()
+	var had_local_patch := loader.has_local_detail_patches()
 	if had_local_patch:
 		loader._bypass_local_patch = true
 	var is_mega := loader.tiles.size() >= 10000
