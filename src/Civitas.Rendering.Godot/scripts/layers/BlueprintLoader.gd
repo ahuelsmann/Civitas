@@ -233,11 +233,15 @@ var max_x: float = 42.0
 var min_z: float = -38.0
 var max_z: float = 38.0
 var _hm_data: PackedFloat32Array = PackedFloat32Array()
+var _local_detail_patch: Dictionary = {}
+var _bypass_local_patch: bool = false
 var _coast_sdf_img: Image = null
 
 
 func load_all(blueprint_path: String = BLUEPRINT_PATH) -> bool:
 	clear_asset_failures()
+	_local_detail_patch = {}
+	_bypass_local_patch = false
 	var raw_text := FileAccess.get_file_as_string(blueprint_path)
 	if raw_text.is_empty():
 		record_asset_failure("[BlueprintLoader] Failed to read blueprint: %s" % blueprint_path)
@@ -744,7 +748,7 @@ func get_tile_yields(tile: Dictionary) -> Dictionary:
 	}
 
 
-func terrain_height(gx: float, gz: float) -> float:
+func terrain_height_coarse(gx: float, gz: float) -> float:
 	if _hm_data.is_empty():
 		return 0.45
 	var u := clampf((gx - min_x) / (max_x - min_x), 0.0, 1.0)
@@ -762,6 +766,37 @@ func terrain_height(gx: float, gz: float) -> float:
 	var h01 := _hm_data[z1 * grid_n + x0]
 	var h11 := _hm_data[z1 * grid_n + x1]
 	return lerpf(lerpf(h00, h10, tx), lerpf(h01, h11, tx), tz)
+
+
+func terrain_height(gx: float, gz: float) -> float:
+	if not _bypass_local_patch and not _local_detail_patch.is_empty():
+		var pmin_x: float = float(_local_detail_patch["min_x"])
+		var pmax_x: float = float(_local_detail_patch["max_x"])
+		var pmin_z: float = float(_local_detail_patch["min_z"])
+		var pmax_z: float = float(_local_detail_patch["max_z"])
+		if gx >= pmin_x and gx <= pmax_x and gz >= pmin_z and gz <= pmax_z:
+			var pnx: int = int(_local_detail_patch["nx"])
+			var pnz: int = int(_local_detail_patch["nz"])
+			var phm: PackedFloat32Array = _local_detail_patch["hm"]
+			var pu := clampf((gx - pmin_x) / maxf(pmax_x - pmin_x, 1e-5), 0.0, 1.0)
+			var pv := clampf((gz - pmin_z) / maxf(pmax_z - pmin_z, 1e-5), 0.0, 1.0)
+			var pfx := pu * float(pnx - 1)
+			var pfz := pv * float(pnz - 1)
+			var px0 := int(floorf(pfx))
+			var pz0 := int(floorf(pfz))
+			var px1 := mini(px0 + 1, pnx - 1)
+			var pz1 := mini(pz0 + 1, pnz - 1)
+			var ptx := pfx - float(px0)
+			var ptz := pfz - float(pz0)
+			var ph00 := phm[pz0 * pnx + px0]
+			var ph10 := phm[pz0 * pnx + px1]
+			var ph01 := phm[pz1 * pnx + px0]
+			var ph11 := phm[pz1 * pnx + px1]
+			# Exact barycentric triangle height matching mesh diagonals (a-b-c / b-d-c) -> 0.000 m mesh delta!
+			if ptx + ptz <= 1.0:
+				return ph00 + ptx * (ph10 - ph00) + ptz * (ph01 - ph00)
+			return ph11 + (1.0 - ptx) * (ph01 - ph11) + (1.0 - ptz) * (ph10 - ph11)
+	return terrain_height_coarse(gx, gz)
 
 
 func coast_sdf_offshore(gx: float, gz: float) -> float:

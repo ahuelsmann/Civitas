@@ -376,7 +376,7 @@ static func _build_terrain_mesh(hm: PackedFloat32Array, n: int, min_x: float, ma
 	return mesh
 
 
-static func _build_chunked_terrain_meshes(hm: PackedFloat32Array, n: int, min_x: float, max_x: float, min_z: float, max_z: float, chunks_x: int = 4, chunks_z: int = 2) -> Array:
+static func _build_chunked_terrain_meshes(hm: PackedFloat32Array, n: int, min_x: float, max_x: float, min_z: float, max_z: float, chunks_x: int = 4, chunks_z: int = 2, skip_rect: Rect2i = Rect2i()) -> Array:
 	var dx := (max_x - min_x) / float(n - 1)
 	var dz := (max_z - min_z) / float(n - 1)
 	var inv_n := 1.0 / float(n - 1)
@@ -420,8 +420,13 @@ static func _build_chunked_terrain_meshes(hm: PackedFloat32Array, n: int, min_x:
 					norms[lidx] = Vector3(hl - hr, 2.0 * dx, hu - hd).normalized()
 
 			var ii := 0
+			var has_skip := skip_rect.size.x > 0 and skip_rect.size.y > 0
 			for lz in range(nz - 1):
+				var gz_cell := z0 + lz
 				for lx in range(nx - 1):
+					var gx_cell := x0 + lx
+					if has_skip and skip_rect.has_point(Vector2i(gx_cell, gz_cell)):
+						continue
 					var a := lz * nx + lx
 					var b := a + 1
 					var c := a + nx
@@ -433,6 +438,8 @@ static func _build_chunked_terrain_meshes(hm: PackedFloat32Array, n: int, min_x:
 					indices[ii + 4] = d
 					indices[ii + 5] = c
 					ii += 6
+			if ii < indices.size():
+				indices.resize(ii)
 
 			var arrays := []
 			arrays.resize(Mesh.ARRAY_MAX)
@@ -445,6 +452,199 @@ static func _build_chunked_terrain_meshes(hm: PackedFloat32Array, n: int, min_x:
 			mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
 			meshes.append(mesh)
 	return meshes
+
+
+static func _sample_coarse_normal(hm: PackedFloat32Array, n: int, dx: float, gx_f: float, gz_f: float) -> Vector3:
+	# Bilinear interpolation of exact coarse mesh normals (matches _build_chunked_terrain_meshes 2.0*dx convention -> 0.0 border seam!)
+	var ix0 := clampi(int(floorf(gx_f)), 0, n - 1)
+	var iz0 := clampi(int(floorf(gz_f)), 0, n - 1)
+	var ix1 := mini(ix0 + 1, n - 1)
+	var iz1 := mini(iz0 + 1, n - 1)
+	var tx := gx_f - float(ix0)
+	var tz := gz_f - float(iz0)
+	var n00 := Vector3(hm[iz0 * n + maxi(ix0 - 1, 0)] - hm[iz0 * n + mini(ix0 + 1, n - 1)], 2.0 * dx, hm[maxi(iz0 - 1, 0) * n + ix0] - hm[mini(iz0 + 1, n - 1) * n + ix0]).normalized()
+	var n10 := Vector3(hm[iz0 * n + maxi(ix1 - 1, 0)] - hm[iz0 * n + mini(ix1 + 1, n - 1)], 2.0 * dx, hm[maxi(iz0 - 1, 0) * n + ix1] - hm[mini(iz0 + 1, n - 1) * n + ix1]).normalized()
+	var n01 := Vector3(hm[iz1 * n + maxi(ix0 - 1, 0)] - hm[iz1 * n + mini(ix0 + 1, n - 1)], 2.0 * dx, hm[maxi(iz1 - 1, 0) * n + ix0] - hm[mini(iz1 + 1, n - 1) * n + ix0]).normalized()
+	var n11 := Vector3(hm[iz1 * n + maxi(ix1 - 1, 0)] - hm[iz1 * n + mini(ix1 + 1, n - 1)], 2.0 * dx, hm[maxi(iz1 - 1, 0) * n + ix1] - hm[mini(iz1 + 1, n - 1) * n + ix1]).normalized()
+	return n00.lerp(n10, tx).lerp(n01.lerp(n11, tx), tz).normalized()
+
+
+static func _build_liguria_bay_patch(
+	hm: PackedFloat32Array,
+	n: int,
+	min_x: float,
+	max_x: float,
+	min_z: float,
+	max_z: float,
+	px0: int,
+	pz0: int,
+	px1: int,
+	pz1: int,
+	coast_img: Image,
+	splat_a_img: Image,
+	splat_b_img: Image,
+	sub: int = 4
+) -> Dictionary:
+	# Civitas #129 Genoa Bay-Only: Unified 4x finer local coastal patch (~1.04 m spacing)
+	# Scope: sheltered Genoa crescent bay + 2 headlands + flat sunlit beach + exact coarse border normals.
+	# Explicitly excludes inland ridge, valley, terraces and mountain cone changes.
+	var dx := (max_x - min_x) / float(n - 1)
+	var dz := (max_z - min_z) / float(n - 1)
+	var inv_n := 1.0 / float(n - 1)
+	var p_min_x := min_x + float(px0) * dx
+	var p_max_x := min_x + float(px1) * dx
+	var p_min_z := min_z + float(pz0) * dz
+	var p_max_z := min_z + float(pz1) * dz
+	var fine_nx := (px1 - px0) * sub + 1
+	var fine_nz := (pz1 - pz0) * sub + 1
+	var fdx := (p_max_x - p_min_x) / float(fine_nx - 1)
+	var fdz := (p_max_z - p_min_z) / float(fine_nz - 1)
+
+	var patch_hm := PackedFloat32Array()
+	patch_hm.resize(fine_nx * fine_nz)
+	var delta_hm := PackedFloat32Array()
+	delta_hm.resize(fine_nx * fine_nz)
+
+	for fz in range(fine_nz):
+		var gz_f := float(pz0) + float(fz) / float(sub)
+		var cz0 := mini(int(floorf(gz_f)), n - 1)
+		var cz1 := mini(cz0 + 1, n - 1)
+		var tz := gz_f - float(cz0)
+		var v := gz_f * inv_n
+		var vz_edge := minf(float(fz) / float(fine_nz - 1), 1.0 - float(fz) / float(fine_nz - 1))
+		for fx in range(fine_nx):
+			var gx_f := float(px0) + float(fx) / float(sub)
+			var cx0 := mini(int(floorf(gx_f)), n - 1)
+			var cx1 := mini(cx0 + 1, n - 1)
+			var tx := gx_f - float(cx0)
+			var u := gx_f * inv_n
+			var vx_edge := minf(float(fx) / float(fine_nx - 1), 1.0 - float(fx) / float(fine_nx - 1))
+
+			var h00 := hm[cz0 * n + cx0]
+			var h10 := hm[cz0 * n + cx1]
+			var h01 := hm[cz1 * n + cx0]
+			var h11 := hm[cz1 * n + cx1]
+			var base_h := lerpf(lerpf(h00, h10, tx), lerpf(h01, h11, tx), tz)
+
+			# Strictly 0.0 on outer rings -> flush stitch with coarse mesh
+			var edge_env := smoothstep(0.08, 0.28, minf(vx_edge, vz_edge))
+			var h := base_h
+			if edge_env > 0.0001:
+				var geo := _uv_to_geo(u, v)
+				var lon := geo.x
+				var lat := geo.y
+				var n_org := _fbm(u * 124.0 - 3.1, v * 106.0 + 4.2)
+
+				# Two sculpted Ligurian headlands (West Capo Noli/Savona, East Portofino) framing a sheltered Genoa crescent bay
+				var head_w := _geo_ridge(lon, lat, 7.82, 44.22, 8.05, 43.96, 0.34)
+				var head_e := _geo_ridge(lon, lat, 9.52, 44.20, 9.72, 43.94, 0.36)
+				var cove_genoa := _geo_ridge(lon, lat, 8.78, 44.20, 8.80, 43.95, 0.34)
+				var shore_zone := smoothstep(-0.85, -0.05, base_h) * (1.0 - smoothstep(0.45, 1.15, base_h))
+				var headland_delta := (maxf(head_w, head_e) * (0.58 + n_org * 0.22) - cove_genoa * 0.26) * shore_zone * edge_env
+				h += headland_delta
+
+				# Gentle flat sunlit beach apron inside the sheltered cove (0.04..0.28 m)
+				if cove_genoa > 0.15 and h > 0.03 and h < 0.34:
+					var beach_blend := smoothstep(0.15, 0.55, cove_genoa) * edge_env * 0.45
+					h = lerpf(h, 0.14, beach_blend)
+
+			patch_hm[fz * fine_nx + fx] = h
+			delta_hm[fz * fine_nx + fx] = h - base_h
+
+	# Synchronize local coast_img (R, G, A consistently) & splats ONLY on texels where height actually changed!
+	for iz in range(pz0 + 1, pz1):
+		var fz := (iz - pz0) * sub
+		for ix in range(px0 + 1, px1):
+			var fx := (ix - px0) * sub
+			var dh := delta_hm[fz * fine_nx + fx]
+			if absf(dh) <= 0.005:
+				continue
+			var ph := patch_hm[fz * fine_nx + fx]
+			var old_c := coast_img.get_pixel(ix, iz)
+			var sdf_norm := clampf(((-ph * 2.6) + 6.0) / 16.0, 0.0, 1.0)
+			var depth_norm := clampf(-ph / 4.2, 0.0, 1.0)
+			var land_a := 1.0 if ph >= 0.0 else 0.0
+			coast_img.set_pixel(ix, iz, Color(sdf_norm, depth_norm, old_c.b, land_a))
+			if ph > 0.02 and ph < 0.32:
+				splat_a_img.set_pixel(ix, iz, Color(0.55, 0.35, 0.10, 0.0))
+				splat_b_img.set_pixel(ix, iz, Color(0.76, 0.0, 0.24, 0.0))
+			elif ph >= 0.32:
+				# Mediterranean green macchia + coastal rock on sculpted headland crests
+				splat_a_img.set_pixel(ix, iz, Color(0.58, 0.28, 0.14, 0.0))
+				splat_b_img.set_pixel(ix, iz, Color(0.12, 0.0, 0.88, 0.0))
+
+	# Build crisp 4x-density ArrayMesh with Delta-Normals: coarse_n + grad(delta_hm) -> ZERO dark patch where delta == 0!
+	var verts := PackedVector3Array()
+	var norms := PackedVector3Array()
+	var uvs := PackedVector2Array()
+	var indices := PackedInt32Array()
+	verts.resize(fine_nx * fine_nz)
+	norms.resize(fine_nx * fine_nz)
+	uvs.resize(fine_nx * fine_nz)
+	indices.resize((fine_nx - 1) * (fine_nz - 1) * 6)
+
+	for fz in range(fine_nz):
+		var gz_f := float(pz0) + float(fz) / float(sub)
+		var vz := gz_f * inv_n
+		var wz := p_min_z + float(fz) * fdz
+		var edge_z := minf(float(fz) / float(fine_nz - 1), 1.0 - float(fz) / float(fine_nz - 1))
+		for fx in range(fine_nx):
+			var gx_f := float(px0) + float(fx) / float(sub)
+			var vx := gx_f * inv_n
+			var wx := p_min_x + float(fx) * fdx
+			var edge_x := minf(float(fx) / float(fine_nx - 1), 1.0 - float(fx) / float(fine_nx - 1))
+			var idx := fz * fine_nx + fx
+			verts[idx] = Vector3(wx, patch_hm[idx], wz)
+			uvs[idx] = Vector2(vx, vz)
+
+			var coarse_n := _sample_coarse_normal(hm, n, dx, gx_f, gz_f)
+			var norm_blend := smoothstep(0.04, 0.20, minf(edge_x, edge_z))
+			if norm_blend <= 0.001:
+				norms[idx] = coarse_n
+			else:
+				var d_l := delta_hm[fz * fine_nx + maxi(fx - 1, 0)]
+				var d_r := delta_hm[fz * fine_nx + mini(fx + 1, fine_nx - 1)]
+				var d_u := delta_hm[maxi(fz - 1, 0) * fine_nx + fx]
+				var d_d := delta_hm[mini(fz + 1, fine_nz - 1) * fine_nx + fx]
+				var delta_grad := Vector3((d_l - d_r) / maxf(2.0 * fdx, 0.01), 0.0, (d_u - d_d) / maxf(2.0 * fdz, 0.01))
+				norms[idx] = (coarse_n + delta_grad * norm_blend).normalized()
+
+	var ii := 0
+	for fz in range(fine_nz - 1):
+		for fx in range(fine_nx - 1):
+			var a := fz * fine_nx + fx
+			var b := a + 1
+			var c := a + fine_nx
+			var d := c + 1
+			indices[ii] = a
+			indices[ii + 1] = b
+			indices[ii + 2] = c
+			indices[ii + 3] = b
+			indices[ii + 4] = d
+			indices[ii + 5] = c
+			ii += 6
+
+	var arrays := []
+	arrays.resize(Mesh.ARRAY_MAX)
+	arrays[Mesh.ARRAY_VERTEX] = verts
+	arrays[Mesh.ARRAY_NORMAL] = norms
+	arrays[Mesh.ARRAY_TEX_UV] = uvs
+	arrays[Mesh.ARRAY_INDEX] = indices
+	var patch_mesh := ArrayMesh.new()
+	patch_mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+
+	return {
+		"mesh": patch_mesh,
+		"patch": {
+			"min_x": p_min_x,
+			"max_x": p_max_x,
+			"min_z": p_min_z,
+			"max_z": p_max_z,
+			"nx": fine_nx,
+			"nz": fine_nz,
+			"hm": patch_hm,
+		},
+	}
 
 
 static func _fbm(x: float, z: float) -> float:
@@ -467,13 +667,14 @@ static func _ridged(x: float, z: float) -> float:
 # Baustein 2 — Real World Map (Echte Erdkarte 40x40 in Storybook Watercolor 3D!)
 # ==============================================================================
 static var _rw_earth_cache: Dictionary = {}
+static var enable_local_detail_patch: bool = true
 
 static func generate_real_world_earth(loader: RefCounted) -> Dictionary:
 	if loader == null:
 		return {}
 	var t0 := Time.get_ticks_msec()
 	const RW_N := 256
-	var cache_key := "%dx%d" % [int(loader.width), int(loader.height)]
+	var cache_key := "%dx%d:%d" % [int(loader.width), int(loader.height), 1 if enable_local_detail_patch else 0]
 	if _rw_earth_cache.has(cache_key):
 		var c: Dictionary = _rw_earth_cache[cache_key]
 		loader.offset_x = float(c["offset_x"])
@@ -484,6 +685,7 @@ static func generate_real_world_earth(loader: RefCounted) -> Dictionary:
 		loader.max_z = float(c["max_z"])
 		loader.grid_n = int(c["grid_n"])
 		loader._hm_data = c["hm"]
+		loader._local_detail_patch = c.get("local_detail_patch", {})
 		loader._coast_sdf_img = c["coast_img"]
 		var cached_tiles: Array = c["tiles"]
 		if cached_tiles.size() == loader.tiles.size():
@@ -737,9 +939,28 @@ static func generate_real_world_earth(loader: RefCounted) -> Dictionary:
 			for ix in range(1, RW_N - 1):
 				hm[row_o + ix] = hm_tmp[row_o + ix]
 
-	var chunk_meshes := _build_chunked_terrain_meshes(hm, RW_N, min_x, max_x, min_z, max_z, 4, 2)
+	# Civitas #129 Genoa Bay-Only: Unified 4x finer local bay/headland/beach patch
+	# Keep loader._local_detail_patch empty & coarse coast_img untouched during tile classification
+	# so all 23,808 tiles & subsequent RNG scatter outside the patch have 0.000% drift!
+	var coast_img_visual: Image = coast_img
+	var pending_local_patch: Dictionary = {}
+	var chunk_meshes: Array = []
+	if enable_local_detail_patch:
+		const LIG_PX0 := 126
+		const LIG_PZ0 := 93
+		const LIG_PX1 := 136
+		const LIG_PZ1 := 104
+		var lig_skip := Rect2i(LIG_PX0, LIG_PZ0, LIG_PX1 - LIG_PX0, LIG_PZ1 - LIG_PZ0)
+		chunk_meshes = _build_chunked_terrain_meshes(hm, RW_N, min_x, max_x, min_z, max_z, 4, 2, lig_skip)
+		coast_img_visual = coast_img.duplicate()
+		var lig_patch_res := _build_liguria_bay_patch(hm, RW_N, min_x, max_x, min_z, max_z, LIG_PX0, LIG_PZ0, LIG_PX1, LIG_PZ1, coast_img_visual, splat_a_img, splat_b_img, 4)
+		chunk_meshes.append(lig_patch_res["mesh"])
+		pending_local_patch = lig_patch_res["patch"]
+	else:
+		chunk_meshes = _build_chunked_terrain_meshes(hm, RW_N, min_x, max_x, min_z, max_z, 4, 2)
 	loader.grid_n = RW_N
 	loader._hm_data = hm
+	loader._local_detail_patch = {}
 	loader._coast_sdf_img = coast_img
 
 	# Synchronize tiles with exact geographic Real-World continents & 25+ rich regional biomes!
@@ -1088,6 +1309,8 @@ static func generate_real_world_earth(loader: RefCounted) -> Dictionary:
 			best_nw["is_forest"] = false
 
 	_sync_tile_labels(loader)
+	# Activate local detail patch AFTER tile classification & resource placement so world-wide RNG stays 100% invariant!
+	loader._local_detail_patch = pending_local_patch
 	var river_mesh := _build_real_world_river_ribbons(loader, min_x, span_x, min_z, span_z)
 	var elapsed_ms := Time.get_ticks_msec() - t0
 	print("[Civitas3] Live 3D Real World Earth Map generated in %d ms (%dx%d, 4x2 chunks + 9 3D river ribbons)" % [elapsed_ms, RW_N, RW_N])
@@ -1097,7 +1320,8 @@ static func generate_real_world_earth(loader: RefCounted) -> Dictionary:
 		"river_mesh": river_mesh,
 		"splat_a": ImageTexture.create_from_image(splat_a_img),
 		"splat_b": ImageTexture.create_from_image(splat_b_img),
-		"coast_sdf": ImageTexture.create_from_image(coast_img),
+		"coast_sdf": ImageTexture.create_from_image(coast_img_visual),
+		"coast_img_visual": coast_img_visual,
 	}
 	var snap_tiles: Array = []
 	snap_tiles.resize(loader.tiles.size())
@@ -1123,6 +1347,7 @@ static func generate_real_world_earth(loader: RefCounted) -> Dictionary:
 		"max_z": loader.max_z,
 		"grid_n": RW_N,
 		"hm": hm,
+		"local_detail_patch": loader._local_detail_patch,
 		"coast_img": coast_img,
 		"tiles": snap_tiles,
 		"result": result,
