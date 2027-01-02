@@ -49,10 +49,10 @@ func _make_synthetic_loader() -> RefCounted:
 	var patch_hm := PackedFloat32Array()
 	patch_hm.resize(16)
 	patch_hm.fill(-0.50)
-	ldr._local_detail_patch = {
+	ldr.set_local_detail_patches([{
 		"min_x": -48.0, "max_x": -32.0, "min_z": -8.0, "max_z": 8.0,
 		"nx": 4, "nz": 4, "hm": patch_hm,
-	}
+	}])
 	var syn_tiles: Array[Dictionary] = [
 		{"q": 0, "r": 1, "cx": -40.0, "cz": 0.0, "biome": "acaciaSavanna", "resource": "none"},
 		{"q": 1, "r": 1, "cx": -20.0, "cz": 0.0, "biome": "goldenWheat", "resource": "none"},

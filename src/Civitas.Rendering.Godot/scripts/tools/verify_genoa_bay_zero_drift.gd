@@ -39,15 +39,16 @@ func _init() -> void:
 		return
 	var res_yes := ProceduralPlanetTerrainGenerator.generate_real_world_earth(loader_yes)
 	var coast_yes: Image = res_yes["coast_img_visual"]
-	if loader_yes._local_detail_patch.is_empty():
-		push_error("[VerifyGenoaBay] _local_detail_patch is empty!")
+	var patches := loader_yes.get_local_detail_patches()
+	if patches.is_empty():
+		push_error("[VerifyGenoaBay] _local_detail_patches is empty!")
 		quit(1)
 		return
 	var props_yes := MiniatureWorldPropsLayer.new()
 	props_yes._build_materials(loader_yes)
 	props_yes._populate_all_tiles(loader_yes)
 
-	var patch := loader_yes._local_detail_patch
+	var patch: Dictionary = patches[0]
 	var pmin_x: float = float(patch["min_x"])
 	var pmax_x: float = float(patch["max_x"])
 	var pmin_z: float = float(patch["min_z"])

@@ -233,7 +233,6 @@ var max_x: float = 42.0
 var min_z: float = -38.0
 var max_z: float = 38.0
 var _hm_data: PackedFloat32Array = PackedFloat32Array()
-var _local_detail_patch: Dictionary = {}
 var _local_detail_patches: Array[Dictionary] = []
 var _bypass_local_patch: bool = false
 var _is_real_world_earth: bool = false
@@ -773,7 +772,6 @@ func terrain_height_coarse(gx: float, gz: float) -> float:
 
 func clear_local_detail_patches() -> void:
 	_local_detail_patches.clear()
-	_local_detail_patch = {}
 
 
 func set_local_detail_patches(patches: Array) -> void:
@@ -781,19 +779,14 @@ func set_local_detail_patches(patches: Array) -> void:
 	for p in patches:
 		if p is Dictionary and not (p as Dictionary).is_empty():
 			_local_detail_patches.append(p as Dictionary)
-	_local_detail_patch = _local_detail_patches[0] if not _local_detail_patches.is_empty() else {}
 
 
 func get_local_detail_patches() -> Array[Dictionary]:
-	if not _local_detail_patches.is_empty():
-		return _local_detail_patches
-	if not _local_detail_patch.is_empty():
-		return [_local_detail_patch]
-	return []
+	return _local_detail_patches
 
 
 func has_local_detail_patches() -> bool:
-	return not _local_detail_patches.is_empty() or not _local_detail_patch.is_empty()
+	return not _local_detail_patches.is_empty()
 
 
 func terrain_height(gx: float, gz: float) -> float:
