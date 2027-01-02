@@ -735,6 +735,27 @@ func _register_obstacle(px: float, pz: float, radius: float) -> void:
 			(_obstacle_cells[key] as Array[Vector3]).append(entry)
 
 
+func _unregister_obstacle(px: float, pz: float, radius: float) -> void:
+	if radius <= 0.01:
+		return
+	var min_cx := int(floorf((px - radius) / OBSTACLE_CELL_SIZE))
+	var max_cx := int(floorf((px + radius) / OBSTACLE_CELL_SIZE))
+	var min_cz := int(floorf((pz - radius) / OBSTACLE_CELL_SIZE))
+	var max_cz := int(floorf((pz + radius) / OBSTACLE_CELL_SIZE))
+	var target := Vector3(px, pz, radius)
+	for cx in range(min_cx, max_cx + 1):
+		for cz in range(min_cz, max_cz + 1):
+			var key := Vector2i(cx, cz)
+			if not _obstacle_cells.has(key):
+				continue
+			var cell := _obstacle_cells[key] as Array[Vector3]
+			var idx := cell.rfind(target)
+			if idx >= 0:
+				cell.remove_at(idx)
+			if cell.is_empty():
+				_obstacle_cells.erase(key)
+
+
 func _is_point_clear_of_obstacles(px: float, pz: float, animal_r: float) -> bool:
 	var cx := int(floorf(px / OBSTACLE_CELL_SIZE))
 	var cz := int(floorf(pz / OBSTACLE_CELL_SIZE))
@@ -1045,8 +1066,13 @@ func _thin_recent_tile_batches(snap: Dictionary, keep_every_n: int, max_keep_per
 			continue
 		var kept: Array[Transform3D] = []
 		for i in range(added):
+			var xf: Transform3D = xforms[prev_n + i]
 			if (i % maxi(keep_every_n, 1)) == 0 and kept.size() < max_keep_per_batch:
-				kept.append(xforms[prev_n + i])
+				kept.append(xf)
+			else:
+				var obs_r := _get_obstacle_radius_for_batch(k, xf)
+				if obs_r > 0.01:
+					_unregister_obstacle(xf.origin.x, xf.origin.z, obs_r)
 		xforms.resize(prev_n)
 		for xf in kept:
 			xforms.append(xf)
