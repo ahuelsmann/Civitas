@@ -733,6 +733,27 @@ func _register_obstacle(px: float, pz: float, radius: float) -> void:
 			(_obstacle_cells[key] as Array[Vector3]).append(entry)
 
 
+func _unregister_obstacle(px: float, pz: float, radius: float) -> void:
+	if radius <= 0.01:
+		return
+	var min_cx := int(floorf((px - radius) / OBSTACLE_CELL_SIZE))
+	var max_cx := int(floorf((px + radius) / OBSTACLE_CELL_SIZE))
+	var min_cz := int(floorf((pz - radius) / OBSTACLE_CELL_SIZE))
+	var max_cz := int(floorf((pz + radius) / OBSTACLE_CELL_SIZE))
+	var target := Vector3(px, pz, radius)
+	for cx in range(min_cx, max_cx + 1):
+		for cz in range(min_cz, max_cz + 1):
+			var key := Vector2i(cx, cz)
+			if not _obstacle_cells.has(key):
+				continue
+			var cell := _obstacle_cells[key] as Array[Vector3]
+			var idx := cell.rfind(target)
+			if idx >= 0:
+				cell.remove_at(idx)
+			if cell.is_empty():
+				_obstacle_cells.erase(key)
+
+
 func _is_point_clear_of_obstacles(px: float, pz: float, animal_r: float) -> bool:
 	var cx := int(floorf(px / OBSTACLE_CELL_SIZE))
 	var cz := int(floorf(pz / OBSTACLE_CELL_SIZE))
@@ -1025,6 +1046,43 @@ func _make_xform(pos: Vector3, yaw: float, scale_v: Vector3, tilt_x: float = 0.0
 	return Transform3D(b, pos)
 
 
+func _clamp_props_to_local_patch(loader: BlueprintLoader) -> void:
+	# Deterministic post-scatter height/water clamp inside _local_detail_patch (draws ZERO RNG -> 0% drift outside patch!).
+	if loader._local_detail_patch.is_empty():
+		return
+	var pmin_x: float = float(loader._local_detail_patch["min_x"])
+	var pmax_x: float = float(loader._local_detail_patch["max_x"])
+	var pmin_z: float = float(loader._local_detail_patch["min_z"])
+	var pmax_z: float = float(loader._local_detail_patch["max_z"])
+	for k in _batches.keys():
+		if k.begins_with("alpine_massif") or k.begins_with("coral_") or k.begins_with("sea_ice") or k.begins_with("iceberg") or k == "res_pearl_oysters" or k == "res_coral_fish":
+			continue
+		var xforms: Array = _batches[k]["transforms"]
+		var kept: Array[Transform3D] = []
+		var modified := false
+		for xf in xforms:
+			var t := xf as Transform3D
+			var px := t.origin.x
+			var pz := t.origin.z
+			if px >= pmin_x and px <= pmax_x and pz >= pmin_z and pz <= pmax_z:
+				var old_h := loader.terrain_height_coarse(px, pz)
+				var new_h := loader.terrain_height(px, pz)
+				if new_h < 0.08:
+					var obs_r := _get_obstacle_radius_for_batch(k, t)
+					if obs_r > 0.01:
+						_unregister_obstacle(px, pz, obs_r)
+					modified = true
+					continue
+				if absf(new_h - old_h) > 1e-5:
+					t.origin.y += (new_h - old_h)
+					modified = true
+			kept.append(t)
+		if modified:
+			xforms.clear()
+			for kt in kept:
+				xforms.append(kt)
+
+
 func _populate_all_tiles(loader: BlueprintLoader) -> void:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = loader.seed_value + 11502
@@ -1036,6 +1094,10 @@ func _populate_all_tiles(loader: BlueprintLoader) -> void:
 		for tile in loader.tiles:
 			_populate_moon_tile(rng, loader, tile)
 		return
+	# Bypass local detail patch during scatter so RNG consumption & transforms outside patch stay 100% bit-identical!
+	var had_local_patch := not loader._local_detail_patch.is_empty()
+	if had_local_patch:
+		loader._bypass_local_patch = true
 	var is_mega := loader.tiles.size() >= 10000
 	var is_32 := loader.width >= 28
 	var is_24 := loader.width >= 20
@@ -1192,6 +1254,10 @@ func _populate_all_tiles(loader: BlueprintLoader) -> void:
 				_populate_edelweiss_meadow(rng, loader, cx, cz)
 
 		_populate_tile_resource(rng, loader, tile)
+
+	if had_local_patch:
+		loader._bypass_local_patch = false
+		_clamp_props_to_local_patch(loader)
 
 
 func _resolve_prop_rule_style(asset_id: String) -> Array:
